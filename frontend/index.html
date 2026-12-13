@@ -9,6 +9,7 @@
     content="PRAMAANIK is a prototype for tracking public funds from sanction to last mile, with zero-knowledge identity sign-in through Privado ID.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/motion.css">
   <script src="js/qrcode.min.js" defer></script>
   <script src="js/auth.js" defer></script>
   <style>
@@ -107,6 +108,20 @@
           <img src="assets/mark.svg" alt="">
         </div>
 
+        <figure class="trail">
+          <div class="trail-rail" aria-hidden="true">
+            <div class="trail-line"></div>
+            <div class="trail-run"></div>
+            <ol class="trail-stops">
+              <li><span>Sanction</span></li>
+              <li><span>Disburse</span></li>
+              <li><span>Review</span></li>
+              <li><span>Last mile</span></li>
+            </ol>
+          </div>
+          <figcaption class="trail-note">Illustration of the design: the payment can be followed while identity details stay sealed. No payment is tracked and no proof is checked here.</figcaption>
+        </figure>
+
         <div class="section-head">
           <h2>Choose a portal</h2>
           <span>Sign-in with a Privado ID wallet, or simulate it</span>
@@ -152,6 +167,11 @@
           <div id="qrCard"></div>
         </section>
         <section class="stage" id="stageZK">
+          <div class="witness" aria-hidden="true">
+            <span class="witness-grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="witness-wire"></span>
+            <span class="witness-proof"></span>
+          </div>
           <div id="zkCard"></div>
         </section>
         <section class="stage" id="stageSuccess" aria-live="polite">
@@ -337,6 +357,7 @@
         '</div>';
     }
   </script>
+  <script src="js/motion.js"></script>
 </body>
 
 </html>
