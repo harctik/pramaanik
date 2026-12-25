@@ -2,6 +2,7 @@
 pragma solidity 0.8.24;
 
 import "forge-std/Script.sol";
+import "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import "../src/AccessGovernance.sol";
 import "../src/SchemeRegistry.sol";
 import "../src/AnomalyOracle.sol";
@@ -12,30 +13,43 @@ import "../src/BatchVerifier.sol";
 import "../src/ConstitutionalCompliance.sol";
 
 /// @title Deploy — One-click deployment of the entire ChainLedger/PRAMAANIK system
-/// @notice Deploys all 8 contracts, wires cross-references, and outputs addresses.
+/// @notice Deploys all 8 contracts behind UUPS proxies, wires cross-references, and outputs addresses.
 ///         Usage: forge script script/Deploy.s.sol --broadcast --rpc-url $BESU_RPC_URL
 contract DeployScript is Script {
-    function run() external {
+    struct Deployed {
+        address schemeRegistry;
+        address fundFlow;
+        address grievancePortal;
+    }
+
+    function run() external returns (Deployed memory deployed) {
         uint256 deployerPrivateKey = vm.envUint("PRIVATE_KEY");
         address admin = vm.addr(deployerPrivateKey);
 
         vm.startBroadcast(deployerPrivateKey);
 
         // ─── 1. AccessGovernance (DID-based RBAC) ────────────────────────
-        AccessGovernance access = new AccessGovernance();
-        access.initialize(admin);
+        AccessGovernance access = AccessGovernance(
+            _proxy(address(new AccessGovernance()), abi.encodeCall(AccessGovernance.initialize, (admin)))
+        );
 
         // ─── 2. SchemeRegistry (welfare scheme database) ─────────────────
-        SchemeRegistry registry = new SchemeRegistry();
-        registry.initialize(admin);
+        SchemeRegistry registry = SchemeRegistry(
+            _proxy(address(new SchemeRegistry()), abi.encodeCall(SchemeRegistry.initialize, (admin)))
+        );
 
         // ─── 3. AnomalyOracle (zkML proof verifier) ─────────────────────
-        AnomalyOracle oracle = new AnomalyOracle();
-        oracle.initialize(admin, address(0), address(0));
+        AnomalyOracle oracle = AnomalyOracle(
+            _proxy(address(new AnomalyOracle()), abi.encodeCall(AnomalyOracle.initialize, (admin, address(0), address(0))))
+        );
 
         // ─── 4. FundFlow (core fund tracking with multi-sig) ─────────────
-        FundFlow fundFlow = new FundFlow();
-        fundFlow.initialize(admin, address(registry), address(oracle));
+        FundFlow fundFlow = FundFlow(
+            _proxy(
+                address(new FundFlow()),
+                abi.encodeCall(FundFlow.initialize, (admin, address(registry), address(oracle)))
+            )
+        );
 
         // Link Oracle ↔ FundFlow
         oracle.setFundFlowContract(address(fundFlow));
@@ -54,20 +68,26 @@ contract DeployScript is Script {
         oracle.grantRole(PROVER_ROLE, admin);
 
         // ─── 5. Anchor (dual-chain Merkle root checkpointing) ────────────
-        Anchor anchor = new Anchor();
-        anchor.initialize(admin);
+        Anchor anchor = Anchor(_proxy(address(new Anchor()), abi.encodeCall(Anchor.initialize, (admin))));
 
         // ─── 6. GrievancePortal (citizen complaint system) ───────────────
-        GrievancePortal grievance = new GrievancePortal();
-        grievance.initialize(admin);
+        GrievancePortal grievance = GrievancePortal(
+            _proxy(address(new GrievancePortal()), abi.encodeCall(GrievancePortal.initialize, (admin)))
+        );
 
         // ─── 7. BatchVerifier (O(1) proof aggregation) ──────────────────
-        BatchVerifier batchVerifier = new BatchVerifier();
-        batchVerifier.initialize(admin, address(oracle));
+        // No aggregation verifier ships with this repository: batches stay unverified until setBatchVerifier
+        BatchVerifier batchVerifier = BatchVerifier(
+            _proxy(address(new BatchVerifier()), abi.encodeCall(BatchVerifier.initialize, (admin, address(0))))
+        );
 
         // ─── 8. ConstitutionalCompliance (Article 275/282, Auto-FIR) ─────
-        ConstitutionalCompliance compliance = new ConstitutionalCompliance();
-        compliance.initialize(admin);
+        ConstitutionalCompliance compliance = ConstitutionalCompliance(
+            _proxy(
+                address(new ConstitutionalCompliance()),
+                abi.encodeCall(ConstitutionalCompliance.initialize, (admin))
+            )
+        );
 
         // Grant PROVER_ROLE to admin on BatchVerifier
         batchVerifier.grantRole(PROVER_ROLE, admin);
@@ -84,5 +104,12 @@ contract DeployScript is Script {
         console.log("GrievancePortal:           ", address(grievance));
         console.log("BatchVerifier:             ", address(batchVerifier));
         console.log("ConstitutionalCompliance:  ", address(compliance));
+
+        deployed = Deployed(address(registry), address(fundFlow), address(grievance));
+    }
+
+    /// @dev Deploys a proxy and runs the initializer in the same transaction.
+    function _proxy(address implementation, bytes memory initData) private returns (address) {
+        return address(new ERC1967Proxy(implementation, initData));
     }
 }

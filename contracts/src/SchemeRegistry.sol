@@ -41,6 +41,7 @@ contract SchemeRegistry is AccessControlUpgradeable, UUPSUpgradeable {
     event SchemeStatusChanged(bytes32 indexed schemeId, SchemeStatus oldStatus, SchemeStatus newStatus);
     event SchemeBudgetRevised(bytes32 indexed schemeId, uint256 oldBudget, uint256 newBudget);
     event SchemeFrozen(bytes32 indexed schemeId, address indexed frozenBy, string reason);
+    event SchemeUnfrozen(bytes32 indexed schemeId, address indexed unfrozenBy, string reason);
 
     // ─── Errors ──────────────────────────────────────────────────────────
     error SchemeAlreadyExists(bytes32 schemeId);
@@ -48,6 +49,7 @@ contract SchemeRegistry is AccessControlUpgradeable, UUPSUpgradeable {
     error InvalidBudget();
     error SchemeNotActive(bytes32 schemeId);
     error BudgetExceeded(bytes32 schemeId, uint256 requested, uint256 remaining);
+    error SchemeFreezeControlled(bytes32 schemeId);
 
     // ─── Initializer ─────────────────────────────────────────────────────
     function initialize(address _admin) external initializer {
@@ -108,6 +110,10 @@ contract SchemeRegistry is AccessControlUpgradeable, UUPSUpgradeable {
     {
         Scheme storage s = _getScheme(_schemeId);
         SchemeStatus old = s.status;
+        // Freezing and unfreezing belong to the auditor (freezeScheme / unfreezeScheme)
+        if (old == SchemeStatus.Frozen || _newStatus == SchemeStatus.Frozen) {
+            revert SchemeFreezeControlled(_schemeId);
+        }
         s.status = _newStatus;
         s.updatedAt = uint64(block.timestamp);
         emit SchemeStatusChanged(_schemeId, old, _newStatus);
@@ -124,6 +130,19 @@ contract SchemeRegistry is AccessControlUpgradeable, UUPSUpgradeable {
         s.updatedAt = uint64(block.timestamp);
         emit SchemeFrozen(_schemeId, msg.sender, _reason);
         emit SchemeStatusChanged(_schemeId, old, SchemeStatus.Frozen);
+    }
+
+    /// @notice Lift a freeze (Auditor privilege). The scheme comes back Paused for an admin to resume.
+    function unfreezeScheme(bytes32 _schemeId, string calldata _reason)
+        external
+        onlyRole(AUDITOR_ROLE)
+    {
+        Scheme storage s = _getScheme(_schemeId);
+        require(s.status == SchemeStatus.Frozen, "Not frozen");
+        s.status = SchemeStatus.Paused;
+        s.updatedAt = uint64(block.timestamp);
+        emit SchemeUnfrozen(_schemeId, msg.sender, _reason);
+        emit SchemeStatusChanged(_schemeId, SchemeStatus.Frozen, SchemeStatus.Paused);
     }
 
     /// @notice Revise the sanctioned budget (e.g., supplementary demand).

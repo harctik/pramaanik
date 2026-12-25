@@ -14,7 +14,7 @@ import "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardUpgradeable.sol
 /// @dev    Fund flow is recorded as state transitions, NOT as ERC-20 transfers.
 ///         Real money moves through PFMS/NPCI rails; this contract creates the
 ///         cryptographic chain-of-custody shadow that proves integrity.
-///         Implements multi-signature for high-value transactions (>₹5Cr)
+///         Implements multi-signature for transactions above ₹5 Cr
 ///         and utilization certificate escrow per ChainLedger §4.2.3.
 contract FundFlow is AccessControlUpgradeable, UUPSUpgradeable, ReentrancyGuardUpgradeable {
     // ─── Role Constants ──────────────────────────────────────────────────
@@ -77,9 +77,9 @@ contract FundFlow is AccessControlUpgradeable, UUPSUpgradeable, ReentrancyGuardU
     }
 
     // ─── Constants ────────────────────────────────────────────────────────
-    /// @notice Multi-sig threshold: ₹5 Crore in paisa (ChainLedger §4.2.3)
-    uint256 public constant MULTISIG_THRESHOLD = 500000000; // ₹5,00,00,000 = 5Cr in paisa
-    uint8 public constant MULTISIG_REQUIRED_APPROVALS = 2;  // 2-of-3 approvals
+    /// @notice Approval threshold: ₹5 Crore, expressed in paisa (ChainLedger §4.2.3)
+    uint256 public constant MULTISIG_THRESHOLD = 5_000_000_000; // ₹5,00,00,000 x 100 paisa
+    uint8 public constant MULTISIG_REQUIRED_APPROVALS = 2;       // two admins other than the creator
 
     // ─── Storage ─────────────────────────────────────────────────────────
     mapping(bytes32 => Disbursement) public disbursements;
@@ -97,6 +97,9 @@ contract FundFlow is AccessControlUpgradeable, UUPSUpgradeable, ReentrancyGuardU
     // ─── Linked contracts ────────────────────────────────────────────────
     address public schemeRegistry;
     address public anomalyOracle;
+
+    /// @notice Stage a record was in when it was flagged or frozen, so a cleared flag can restore it.
+    mapping(bytes32 => FlowStage) public stageBeforeHold;
 
     // ─── Events ──────────────────────────────────────────────────────────
     event DisbursementCreated(
@@ -127,6 +130,7 @@ contract FundFlow is AccessControlUpgradeable, UUPSUpgradeable, ReentrancyGuardU
     event MultiSigApproval(bytes32 indexed disbursementId, address indexed approver, uint8 approvalCount);
     event UtilizationCertSubmitted(bytes32 indexed disbursementId, bytes32 certHash);
     event UtilizationCertVerified(bytes32 indexed disbursementId, address verifiedBy);
+    event FlagCleared(bytes32 indexed disbursementId, address indexed clearedBy, FlowStage restoredStage, string reason);
 
     // ─── Errors ──────────────────────────────────────────────────────────
     error DisbursementAlreadyExists(bytes32 id);
@@ -176,6 +180,10 @@ contract FundFlow is AccessControlUpgradeable, UUPSUpgradeable, ReentrancyGuardU
         if (_amount == 0) revert InvalidAmount();
         // Funds must flow downward: receiver level must be strictly below sender
         if (uint8(_receiverLevel) <= uint8(_senderLevel)) revert InvalidGovLevelFlow(_senderLevel, _receiverLevel);
+        // A record that needs approval must enter at Sanctioned so it passes the approval gate
+        if (_amount > MULTISIG_THRESHOLD && _stage != FlowStage.Sanctioned) {
+            revert InvalidStageTransition(FlowStage.Sanctioned, _stage);
+        }
 
         // Generate unique disbursement ID
         disbursementId = keccak256(
@@ -236,10 +244,11 @@ contract FundFlow is AccessControlUpgradeable, UUPSUpgradeable, ReentrancyGuardU
 
     // ─── Multi-Signature Approval (ChainLedger §4.2.3) ──────────────────
 
-    /// @notice Approve a high-value disbursement (2-of-3 required for >₹5Cr).
+    /// @notice Approve a disbursement above ₹5 Cr. Two admins other than its creator must approve.
     function approveMultiSig(bytes32 _disbursementId) external onlyRole(ADMIN_ROLE) {
         Disbursement storage d = _getDisbursement(_disbursementId);
         require(d.multiSigRequired, "Multi-sig not required");
+        require(msg.sender != d.from, "Creator cannot approve");
         require(!approvals[_disbursementId][msg.sender], "Already approved");
         require(d.approvalCount < MULTISIG_REQUIRED_APPROVALS, "Already fully approved");
 
@@ -260,9 +269,7 @@ contract FundFlow is AccessControlUpgradeable, UUPSUpgradeable, ReentrancyGuardU
         if (!_isValidTransition(d.stage, _newStage)) revert InvalidStageTransition(d.stage, _newStage);
 
         // Multi-sig gate: high-value transactions cannot advance without full approval
-        if (d.multiSigRequired && d.approvalCount < MULTISIG_REQUIRED_APPROVALS) {
-            revert OracleCheckFailed("Multi-sig approval incomplete");
-        }
+        _requireApproved(d);
 
         FlowStage old = d.stage;
         d.stage = _newStage;
@@ -302,6 +309,12 @@ contract FundFlow is AccessControlUpgradeable, UUPSUpgradeable, ReentrancyGuardU
         Disbursement storage d = _getDisbursement(_disbursementId);
         if (d.stage == FlowStage.Frozen) revert DisbursementFrozenError(_disbursementId);
         if (d.stage == FlowStage.Flagged) revert DisbursementFrozenError(_disbursementId);
+        // Certificates cover money that has been released, and a verified one is final
+        if (d.stage == FlowStage.Sanctioned || d.stage == FlowStage.UtilCertVerified) {
+            revert InvalidStageTransition(d.stage, FlowStage.UtilCertPending);
+        }
+        _requireApproved(d);
+        require(_certHash != bytes32(0), "Empty certificate hash");
         d.utilizationCertHash = _certHash;
         d.stage = FlowStage.UtilCertPending;
         emit UtilizationCertSubmitted(_disbursementId, _certHash);
@@ -314,6 +327,9 @@ contract FundFlow is AccessControlUpgradeable, UUPSUpgradeable, ReentrancyGuardU
         Disbursement storage d = _getDisbursement(_disbursementId);
         if (d.stage == FlowStage.Frozen) revert DisbursementFrozenError(_disbursementId);
         require(d.utilizationCertHash != bytes32(0), "No cert submitted");
+        if (d.stage != FlowStage.UtilCertPending) {
+            revert InvalidStageTransition(d.stage, FlowStage.UtilCertVerified);
+        }
         d.stage = FlowStage.UtilCertVerified;
         emit UtilizationCertVerified(_disbursementId, msg.sender);
     }
@@ -339,7 +355,8 @@ contract FundFlow is AccessControlUpgradeable, UUPSUpgradeable, ReentrancyGuardU
         }));
 
         // Auto-flag the disbursement stage if high risk
-        if (_riskScore >= 7500 && d.stage != FlowStage.Frozen) {
+        if (_riskScore >= 7500 && d.stage != FlowStage.Frozen && d.stage != FlowStage.Flagged) {
+            stageBeforeHold[_disbursementId] = d.stage;
             d.stage = FlowStage.Flagged;
         }
 
@@ -354,6 +371,9 @@ contract FundFlow is AccessControlUpgradeable, UUPSUpgradeable, ReentrancyGuardU
         onlyRole(AUDITOR_ROLE)
     {
         Disbursement storage d = _getDisbursement(_disbursementId);
+        if (d.stage != FlowStage.Frozen && d.stage != FlowStage.Flagged) {
+            stageBeforeHold[_disbursementId] = d.stage;
+        }
         d.stage = FlowStage.Frozen;
         emit DisbursementFrozen(_disbursementId, msg.sender);
     }
@@ -368,6 +388,18 @@ contract FundFlow is AccessControlUpgradeable, UUPSUpgradeable, ReentrancyGuardU
         require(d.stage == FlowStage.Frozen, "Not frozen");
         d.stage = FlowStage.Flagged;
         emit DisbursementUnfrozen(_disbursementId, msg.sender, _reason);
+    }
+
+    /// @notice Clear a flag after review and put the record back in the stage it was held from.
+    /// @param _reason Justification string (emitted in event for audit trail).
+    function clearFlag(bytes32 _disbursementId, string calldata _reason)
+        external
+        onlyRole(AUDITOR_ROLE)
+    {
+        Disbursement storage d = _getDisbursement(_disbursementId);
+        require(d.stage == FlowStage.Flagged, "Not flagged");
+        d.stage = stageBeforeHold[_disbursementId];
+        emit FlagCleared(_disbursementId, msg.sender, d.stage, _reason);
     }
 
     // ─── Views ───────────────────────────────────────────────────────────
@@ -409,6 +441,12 @@ contract FundFlow is AccessControlUpgradeable, UUPSUpgradeable, ReentrancyGuardU
     }
 
     // ─── Internals ───────────────────────────────────────────────────────
+
+    function _requireApproved(Disbursement storage d) internal view {
+        if (d.multiSigRequired && d.approvalCount < MULTISIG_REQUIRED_APPROVALS) {
+            revert OracleCheckFailed("Multi-sig approval incomplete");
+        }
+    }
 
     function _getDisbursement(bytes32 _id) internal view returns (Disbursement storage) {
         Disbursement storage d = disbursements[_id];

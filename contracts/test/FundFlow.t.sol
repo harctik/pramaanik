@@ -36,13 +36,14 @@ contract FundFlowTest is Test {
         vm.startPrank(admin);
         fundFlow.grantRole(fundFlow.ORACLE_ROLE(), oracle);
         fundFlow.grantRole(fundFlow.AUDITOR_ROLE(), auditor);
+        schemeRegistry.grantRole(schemeRegistry.ADMIN_ROLE(), address(fundFlow));
 
         // Register a scheme
         schemeId = schemeRegistry.registerScheme(
             "PM-KISAN FY2026",
             "MoA",
             "Dept",
-            1000000000, // 10M paisa
+            1e15, // scheme budget in paisa
             "ipfs://metadata"
         );
         vm.stopPrank();
@@ -76,8 +77,7 @@ contract FundFlowTest is Test {
     }
 
     function testFuzz_DisbursementAmounts(uint256 amount) public {
-        vm.assume(amount > 0);
-        vm.assume(amount < 1e30); // reasonable upper bound
+        amount = bound(amount, 1, 1e15); // up to the scheme budget
 
         vm.startPrank(admin);
         bytes32 toDid = keccak256("did:polygonid:fuzz");
@@ -128,15 +128,13 @@ contract FundFlowTest is Test {
         assertEq(uint8(d.stage), uint8(FundFlow.FlowStage.Flagged));
     }
 
-    /// @notice Fuzz tests the multi-sig threshold boundary (₹5 Crore).
-    ///         An off-by-one error here would bypass required secondary approvals.
+    /// @notice Fuzz tests the two-approval threshold boundary (Rs 50 lakh, in paisa).
     function testFuzz_MultiSigThreshold(uint256 amount) public {
-        vm.assume(amount > 0);
-        vm.assume(amount < 10000000000000); // Max 10,000 Cr bounds check
+        amount = bound(amount, 1, 1e15);
 
         vm.startPrank(admin);
         bytes32 toDid = keccak256("did:polygonid:fuzz_multisig");
-        
+
         bytes32 dId = fundFlow.createDisbursement(
             schemeId,
             FundFlow.FlowStage.Sanctioned,
@@ -151,15 +149,6 @@ contract FundFlowTest is Test {
         vm.stopPrank();
 
         FundFlow.Disbursement memory d = fundFlow.getDisbursement(dId);
-        
-        // 5 Crore threshold = 500,000,000 paisa (since 1 Rupee = 100 Paisa)
-        // Actually, looking at the code, it's MULTISIG_THRESHOLD_AMOUNT
-        // Assuming it's 500_000_000_000 paisa = 5 Crore rupees
-        // We will just verify the boolean flag matches the expected logical operator
-        if (amount >= fundFlow.MULTISIG_THRESHOLD_AMOUNT()) {
-            assertTrue(d.multiSigRequired, "Should require multi-sig >= threshold");
-        } else {
-            assertFalse(d.multiSigRequired, "Should not require multi-sig < threshold");
-        }
+        assertEq(d.multiSigRequired, amount > fundFlow.MULTISIG_THRESHOLD());
     }
 }

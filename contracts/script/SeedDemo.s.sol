@@ -32,16 +32,16 @@ contract SeedDemoScript is Script {
     // ─────────────────────────────────────────────────────────────────────────
 
     /// @dev PM-KISAN: ₹21,000 Cr total; Rajasthan ~3.4% → ₹714 Cr
-    uint256 constant PMKISAN_RJ_TRANCHE_PAISA   = 71_400_000_000_000;
+    uint256 constant PMKISAN_RJ_TRANCHE_PAISA   = 714_000_000_000;
 
     /// @dev MGNREGA: ₹86,000 Cr total; Bihar ~2.8% → ₹2,408 Cr
-    uint256 constant MGNREGA_BR_TRANCHE_PAISA   = 240_800_000_000_000;
+    uint256 constant MGNREGA_BR_TRANCHE_PAISA   = 2_408_000_000_000;
 
     /// @dev Ayushman Bharat PMJAY: ₹7,500 Cr total; MP ~4.1% → ₹307.5 Cr
-    uint256 constant AYUSHMAN_MP_TRANCHE_PAISA  = 30_750_000_000_000;
+    uint256 constant AYUSHMAN_MP_TRANCHE_PAISA  = 307_500_000_000;
 
     /// @dev PMAY-G: ₹54,500 Cr total; Odisha ~3.9% → ₹2,125.5 Cr
-    uint256 constant PMAY_G_OD_TRANCHE_PAISA    = 212_550_000_000_000;
+    uint256 constant PMAY_G_OD_TRANCHE_PAISA    = 2_125_500_000_000;
 
     // Disbursement amounts
     /// @dev PM-KISAN: ₹2,000 per installment (₹6,000/yr in 3 tranches)
@@ -65,9 +65,9 @@ contract SeedDemoScript is Script {
 
     // Fraud simulation amounts
     /// @dev Split-contract amount: ₹49.8L — just below the ₹50L e-tender threshold
-    uint256 constant SPLIT_CONTRACT_PAISA       = 4_980_000_000;
+    uint256 constant SPLIT_CONTRACT_PAISA       = 498_000_000;
     /// @dev High-value PMJAY quarterly state-pool release: ₹50 Cr
-    uint256 constant PMJAY_POOL_RELEASE_PAISA   = 5_000_000_000_000;
+    uint256 constant PMJAY_POOL_RELEASE_PAISA   = 50_000_000_000;
 
     // ─────────────────────────────────────────────────────────────────────────
     // Beneficiary DIDs
@@ -415,7 +415,7 @@ contract SeedDemoScript is Script {
         console.log("Ghost beneficiary created (deceased farmer, eKYC lapsed, Aadhaar active)");
     }
 
-    /// @dev High-value disbursement requiring dual approval (NHA + MP SHA).
+    /// @dev High-value disbursement that needs two approvals before it can move.
     ///      ₹50 Cr quarterly PMJAY pool release — intentionally left at Sanctioned
     ///      stage to demonstrate the multi-sig pending state in the demo UI.
     function _seedHighValueMultiSig(bytes32 schemeId) private {
@@ -431,7 +431,7 @@ contract SeedDemoScript is Script {
             FundFlow.GovLevel.State
         );
         console.log("High-value multi-sig created: Rs.50 Cr PMJAY pool -> MP SHA");
-        console.log("  Status: PENDING 2nd approval (NHA central admin must co-sign)");
+        console.log("  Status: PENDING approval by two admins other than the creator");
     }
 
     /// @dev Files three CPGRAMS-style citizen grievances for the demo.
@@ -534,7 +534,7 @@ contract SeedDemoScript is Script {
         console.log("ANOMALY CASES (7):");
         console.log("  5x Split-contract (Rs.49.8L x5, CAG pattern, 3 linked vendors)");
         console.log("  1x Ghost beneficiary (deceased farmer, eKYC=false)");
-        console.log("  1x High-value multi-sig pending (Rs.50 Cr PMJAY, awaiting NHA)");
+        console.log("  1x High-value release pending approval (Rs.50 Cr PMJAY)");
         console.log("");
         console.log("GRIEVANCES (3):");
         console.log("  PM-KISAN payment delay (PFMS stuck at State level)");
@@ -544,7 +544,7 @@ contract SeedDemoScript is Script {
         console.log("NEXT STEPS:");
         console.log("  1. Run GNN anomaly detection on split-contract cluster");
         console.log("  2. Oracle re-check on ghost beneficiary (eKYC=false signal)");
-        console.log("  3. Submit 2nd admin approval for Rs.50 Cr PMJAY multi-sig");
+        console.log("  3. Approve the Rs.50 Cr PMJAY release from two other admin accounts");
         console.log("  4. PMAY-G geo-tagged re-verification for grievance OD-16-KRP");
         console.log("==========================================================");
     }

@@ -173,7 +173,7 @@ contract GrievancePortal is AccessControlUpgradeable, UUPSUpgradeable, Reentranc
 
     /// @notice Acknowledge a grievance (Admin).
     function acknowledgeGrievance(bytes32 _grievanceId) external onlyRole(ADMIN_ROLE) {
-        Grievance storage g = _getGrievance(_grievanceId);
+        Grievance storage g = _getOpenGrievance(_grievanceId);
         GrievanceStatus old = g.status;
         g.status = GrievanceStatus.Acknowledged;
         g.lastUpdatedAt = uint64(block.timestamp);
@@ -182,7 +182,7 @@ contract GrievancePortal is AccessControlUpgradeable, UUPSUpgradeable, Reentranc
 
     /// @notice Move grievance to under-review (Admin).
     function markUnderReview(bytes32 _grievanceId) external onlyRole(ADMIN_ROLE) {
-        Grievance storage g = _getGrievance(_grievanceId);
+        Grievance storage g = _getOpenGrievance(_grievanceId);
         GrievanceStatus old = g.status;
         g.status = GrievanceStatus.UnderReview;
         g.lastUpdatedAt = uint64(block.timestamp);
@@ -194,8 +194,7 @@ contract GrievancePortal is AccessControlUpgradeable, UUPSUpgradeable, Reentranc
         external
         onlyRole(ADMIN_ROLE)
     {
-        Grievance storage g = _getGrievance(_grievanceId);
-        if (g.status == GrievanceStatus.Resolved) revert AlreadyResolved(_grievanceId);
+        Grievance storage g = _getOpenGrievance(_grievanceId);
         GrievanceStatus old = g.status;
         g.status = GrievanceStatus.Resolved;
         g.resolution = _resolution;
@@ -207,7 +206,7 @@ contract GrievancePortal is AccessControlUpgradeable, UUPSUpgradeable, Reentranc
 
     /// @notice Escalate a grievance (Auditor privilege).
     function escalateGrievance(bytes32 _grievanceId) external onlyRole(AUDITOR_ROLE) {
-        Grievance storage g = _getGrievance(_grievanceId);
+        Grievance storage g = _getOpenGrievance(_grievanceId);
         GrievanceStatus old = g.status;
         g.status = GrievanceStatus.Escalated;
         g.lastUpdatedAt = uint64(block.timestamp);
@@ -238,7 +237,7 @@ contract GrievancePortal is AccessControlUpgradeable, UUPSUpgradeable, Reentranc
         external
         onlyRole(ADMIN_ROLE)
     {
-        Grievance storage g = _getGrievance(_grievanceId);
+        Grievance storage g = _getOpenGrievance(_grievanceId);
         GrievanceStatus old = g.status;
         g.status = GrievanceStatus.Rejected;
         g.resolution = _reason;
@@ -289,6 +288,14 @@ contract GrievancePortal is AccessControlUpgradeable, UUPSUpgradeable, Reentranc
         Grievance storage g = grievances[_id];
         if (g.filedAt == 0) revert GrievanceNotFound(_id);
         return g;
+    }
+
+    /// @dev A resolved or rejected grievance cannot change status again.
+    function _getOpenGrievance(bytes32 _id) internal view returns (Grievance storage g) {
+        g = _getGrievance(_id);
+        if (g.status == GrievanceStatus.Resolved || g.status == GrievanceStatus.Rejected) {
+            revert AlreadyResolved(_id);
+        }
     }
 
     function _authorizeUpgrade(address) internal override onlyRole(UPGRADER_ROLE) {}
