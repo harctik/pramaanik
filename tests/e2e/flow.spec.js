@@ -4,6 +4,8 @@ const { test, expect } = require('@playwright/test');
 async function enter(page, role) {
   await page.goto('/');
   await page.getByRole('button', { name: new RegExp('Enter as ' + role) }).click();
+  await page.waitForURL(new RegExp('/' + role.toLowerCase()));
+  await page.waitForLoadState('load');
 }
 
 test.beforeEach(async ({ page }) => {
