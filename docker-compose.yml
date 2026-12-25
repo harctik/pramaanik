@@ -1,9 +1,7 @@
-version: '3.8'
-
 services:
   # ─── BLOCKCHAIN BASE LAYER (4-Node QBFT Consortium) ─────────────────────────
   besu-node1:
-    image: hyperledger/besu:latest
+    image: hyperledger/besu:24.12.2
     ports:
       - "8545:8545"
       - "9545:9545"
@@ -25,7 +23,7 @@ services:
       - besu-data-1:/opt/besu/data
 
   besu-node2:
-    image: hyperledger/besu:latest
+    image: hyperledger/besu:24.12.2
     ports:
       - "8546:8545"
       - "30304:30303"
@@ -33,14 +31,14 @@ services:
       "--genesis-file=/config/genesis.json",
       "--node-private-key-file=/config/node2/key",
       "--p2p-port=30303",
-      "--bootnodes=enode://cc0b7b134d193ed7a151b75dbedb53272d73356e9cff541c4639912beffc1c1fce72b78b17f8a855364ce0be1f4bdc8f8d2279cdb882362b535d21a2212999da@besu-node1:30303"
+      "--bootnodes=${BESU_BOOTNODE:?run node scripts/gen-besu-config.js and pass --env-file besu-config/bootnode.env}"
     ]
     volumes:
       - ./besu-config:/config
       - besu-data-2:/opt/besu/data
 
   besu-node3:
-    image: hyperledger/besu:latest
+    image: hyperledger/besu:24.12.2
     ports:
       - "8547:8545"
       - "30305:30303"
@@ -48,14 +46,14 @@ services:
       "--genesis-file=/config/genesis.json",
       "--node-private-key-file=/config/node3/key",
       "--p2p-port=30303",
-      "--bootnodes=enode://cc0b7b134d193ed7a151b75dbedb53272d73356e9cff541c4639912beffc1c1fce72b78b17f8a855364ce0be1f4bdc8f8d2279cdb882362b535d21a2212999da@besu-node1:30303"
+      "--bootnodes=${BESU_BOOTNODE:?run node scripts/gen-besu-config.js and pass --env-file besu-config/bootnode.env}"
     ]
     volumes:
       - ./besu-config:/config
       - besu-data-3:/opt/besu/data
 
   besu-node4:
-    image: hyperledger/besu:latest
+    image: hyperledger/besu:24.12.2
     ports:
       - "8548:8545"
       - "30306:30303"
@@ -63,7 +61,7 @@ services:
       "--genesis-file=/config/genesis.json",
       "--node-private-key-file=/config/node4/key",
       "--p2p-port=30303",
-      "--bootnodes=enode://cc0b7b134d193ed7a151b75dbedb53272d73356e9cff541c4639912beffc1c1fce72b78b17f8a855364ce0be1f4bdc8f8d2279cdb882362b535d21a2212999da@besu-node1:30303"
+      "--bootnodes=${BESU_BOOTNODE:?run node scripts/gen-besu-config.js and pass --env-file besu-config/bootnode.env}"
     ]
     volumes:
       - ./besu-config:/config

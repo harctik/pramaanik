@@ -41,3 +41,13 @@ Thumbs.db
 
 # Docker
 *.log
+
+# Generated local chain material (run: node scripts/gen-besu-config.js)
+besu-config/node*/
+besu-config/genesis.json
+besu-config/*.env
+
+# Test output
+test-results/
+playwright-report/
+contracts/lib/
