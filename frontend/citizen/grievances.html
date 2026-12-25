@@ -1,90 +1,44 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <title>PRAMAANIK · Grievances</title>
-  <meta name="description" content="PRAMAANIK public fund transparency demo: sample grievances.">
-  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../css/style.css">
-  <link rel="stylesheet" href="../css/motion.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grievances · PRAMAANIK</title>
+  <meta name="description" content="Report a problem with a payment and read the replies.">
+  <meta name="theme-color" content="#0b0b0b">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/vt.js"></script>
 </head>
-<body>
-  <div id="mobileHeader"></div>
-  <aside class="sidebar" id="sidebar"></aside>
-  <main class="main-content">
+<body data-area="citizen" data-page="grievances">
+  <a class="skip" href="#main">Skip to content</a>
+  <header id="shell"></header>
+  <div id="notice"></div>
+  <main id="main" tabindex="-1">
+    <noscript><p class="empty">This page needs JavaScript. Turn it on and reload.</p></noscript>
     <div class="page-head">
-      <div>
-        <h1>Grievances</h1>
-        <p>The design keeps complaints on a permissioned ledger so they cannot be quietly removed. These are sample records.</p>
-      </div>
-      <button type="button" class="btn btn-primary" id="newBtn">File a grievance</button>
+      <h1>Grievances</h1>
+      <p>Report a problem with a payment. In this demo it stays in your browser; no office receives it.</p>
     </div>
-
-    <div class="card-list" id="grievanceList"></div>
-
-    <div class="modal-overlay" id="grievanceDialog" style="display:none">
-      <div class="modal-content dialog-body" role="dialog" aria-modal="true" aria-labelledby="grievanceTitle">
-        <div class="dialog-head">
-          <h2 id="grievanceTitle" class="text-lg">File a grievance</h2>
-          <button type="button" class="icon-btn" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-        </div>
-        <form id="grievanceForm">
-          <div class="mb-4"><label class="field-label" for="gScheme">Scheme</label><select class="input-base" id="gScheme" required><option value="">Select a scheme</option></select></div>
-          <div class="mb-4"><label class="field-label" for="gTitle">Title</label><input class="input-base" id="gTitle" placeholder="What went wrong, in a few words" required></div>
-          <div class="mb-4"><label class="field-label" for="gDesc">Description</label><textarea class="input-base" id="gDesc" placeholder="What happened, when, and any reference numbers" required></textarea></div>
-          <p class="notice mb-4">Demo only. This is not filed with any authority and disappears when you reload. Don't enter real personal details.</p>
-          <button type="submit" class="btn btn-primary w-full">Add demo grievance</button>
-        </form>
-      </div>
-    </div>
+    <form id="raise" novalidate>
+      <label class="field"><span>About</span><select class="input" name="paymentId" id="about"></select></label>
+      <label class="field"><span>Your name (optional)</span><input class="input" name="who" id="who" data-keep maxlength="60" autocomplete="name"></label>
+      <label class="field"><span>Title</span><input class="input" name="title" id="title" data-keep maxlength="80" autocomplete="off"></label>
+      <label class="field"><span>What happened</span><textarea class="input" name="body" id="body" maxlength="500"></textarea></label>
+      <p class="form-error" role="alert"></p>
+      <button type="submit" class="btn btn-primary">Record grievance</button>
+    </form>
+    <h2 class="section-top">Recorded so far</h2>
+    <div class="gap-top" id="list"></div>
   </main>
-  <script src="../js/data.js"></script>
-  <script src="../js/auth.js"></script>
-  <script src="../js/ui.js"></script>
-  <script src="../js/sidebar.js"></script>
-  <script>
-const P = PRAMAANIK, ui = P.ui, esc = ui.esc;
-P.initPage('citizen', 'grievances');
-
-function render() {
-  document.getElementById('grievanceList').innerHTML = P.grievances.map(g => `
-    <article class="panel record">
-      <div class="record-head">
-        <div class="min-w-0"><h2 class="text-base break-all" style="word-break:break-word">${esc(g.title)}</h2><div class="text-xs muted">${esc(g.id)} · filed ${esc(g.filedAt)}</div></div>
-        ${ui.badge(g.status)}
-      </div>
-      <div class="text-sm font-semibold">${esc(g.scheme)}</div>
-      <p class="text-sm" style="overflow-wrap:anywhere">${esc(g.description)}</p>
-      <dl class="fields" style="margin-top:auto">
-        ${ui.field('Filed by', esc(g.filer), true)}
-        ${ui.field('Responses', g.responseCount)}
-        ${ui.field('Reference', g.txHash ? esc(g.txHash) : 'Added in this session, not submitted anywhere', Boolean(g.txHash))}
-      </dl>
-    </article>`).join('');
-}
-
-const form = document.getElementById('grievanceForm');
-ui.fillSchemes(document.getElementById('gScheme'));
-ui.wireDialog('grievanceDialog', () => form.reset());
-document.getElementById('newBtn').addEventListener('click', () => ui.openDialog('grievanceDialog'));
-form.addEventListener('submit', e => {
-  e.preventDefault();
-  const session = P.auth.getSession();
-  const today = new Date().toLocaleDateString('en-CA');
-  P.grievances.unshift({
-    id: 'GRV-' + String(P.grievances.length + 1).padStart(3, '0'),
-    scheme: document.getElementById('gScheme').value,
-    title: document.getElementById('gTitle').value.trim(),
-    filer: session ? session.did : 'did:polygonid:citizen:demo',
-    description: document.getElementById('gDesc').value.trim(),
-    status: 'open', filedAt: today, lastUpdated: today, txHash: null, responseCount: 0
-  });
-  ui.closeDialog('grievanceDialog', () => form.reset());
-  render();
-});
-
-render();
-  </script>
-  <script src="../js/motion.js"></script>
+  <script src="/js/seed.js"></script>
+  <script src="/js/store.js"></script>
+  <script src="/js/format.js"></script>
+  <script src="/js/routes.js"></script>
+  <script src="/js/merkle.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/citizen.js"></script>
 </body>
 </html>

@@ -1,48 +1,35 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <title>PRAMAANIK · Schemes</title>
-  <meta name="description" content="PRAMAANIK public fund transparency demo: sample schemes and how much has been disbursed.">
-  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../css/style.css">
-  <link rel="stylesheet" href="../css/motion.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Schemes · PRAMAANIK</title>
+  <meta name="description" content="How much of each sanction has been paid, held or left unspent.">
+  <meta name="theme-color" content="#0b0b0b">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/vt.js"></script>
 </head>
-<body>
-  <div id="mobileHeader"></div>
-  <aside class="sidebar" id="sidebar"></aside>
-  <main class="main-content">
+<body data-area="admin" data-page="schemes">
+  <a class="skip" href="#main">Skip to content</a>
+  <header id="shell"></header>
+  <div id="notice"></div>
+  <main id="main" tabindex="-1">
+    <noscript><p class="empty">This page needs JavaScript. Turn it on and reload.</p></noscript>
     <div class="page-head">
-      <div>
-        <h1>Schemes</h1>
-        <p>Sample schemes, their sanctioned budgets and the share disbursed so far. The figures are illustrative.</p>
-      </div>
+      <h1>Schemes</h1>
+      <p>Where each sanction stands today.</p>
     </div>
-    <div class="card-list" id="schemeList"></div>
+    <div id="schemes"></div>
   </main>
-  <script src="../js/data.js"></script>
-  <script src="../js/auth.js"></script>
-  <script src="../js/ui.js"></script>
-  <script src="../js/sidebar.js"></script>
-  <script>
-const P = PRAMAANIK, ui = P.ui, esc = ui.esc;
-P.initPage('admin', 'schemes');
-document.getElementById('schemeList').innerHTML = P.schemes.map(s => `
-  <article class="panel record">
-    <div>
-      <h2 class="text-base">${esc(s.name)}</h2>
-      <p class="text-xs muted mt-1">${esc(s.ministry)}</p>
-    </div>
-    <dl class="fields">
-      ${ui.field('Budget', esc(s.budget))}
-      ${ui.field('Beneficiaries', esc(s.beneficiaries))}
-    </dl>
-    <div class="bar-row" style="margin-top:auto">
-      <span>Disbursed</span><span class="font-mono text-right">${s.disbursedPct}%</span>
-      <div class="risk-bar-track"><div class="risk-bar-fill" style="width:${s.disbursedPct}%"></div></div>
-    </div>
-  </article>`).join('');
-  </script>
-  <script src="../js/motion.js"></script>
+  <script src="/js/seed.js"></script>
+  <script src="/js/store.js"></script>
+  <script src="/js/format.js"></script>
+  <script src="/js/routes.js"></script>
+  <script src="/js/merkle.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/admin.js"></script>
 </body>
 </html>

@@ -1,217 +1,39 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <title>PRAMAANIK · Admin dashboard</title>
-  <meta name="description" content="PRAMAANIK public fund transparency demo: admin dashboard with sample data.">
-  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../css/style.css">
-  <link rel="stylesheet" href="../css/motion.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sanction ledger · PRAMAANIK</title>
+  <meta name="description" content="Every sanction in the sample, with what has been paid, held and left unspent.">
+  <meta name="theme-color" content="#0b0b0b">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/vt.js"></script>
 </head>
-<body>
-  <div id="mobileHeader"></div>
-  <aside class="sidebar" id="sidebar"></aside>
-  <main class="main-content">
-    <div class="page-head">
+<body data-area="admin" data-page="ledger">
+  <a class="skip" href="#main">Skip to content</a>
+  <header id="shell"></header>
+  <div id="notice"></div>
+  <main id="main" tabindex="-1">
+    <noscript><p class="empty">This page needs JavaScript. Turn it on and reload.</p></noscript>
+    <div class="page-head spread">
       <div>
-        <h1>Dashboard</h1>
-        <p>Sample disbursements, their oracle checks and the records held for review.</p>
+        <h1>Sanction ledger</h1>
+        <p>Each scheme as a book: what was sanctioned, what each payment took, and what is left.</p>
       </div>
-      <button type="button" class="btn btn-primary" id="newBtn">New disbursement</button>
+      <button type="button" class="btn btn-primary" data-action="new-payment">New payment</button>
     </div>
-
-    <div class="stat-row" id="stats"></div>
-
-    <div class="toolbar">
-      <div class="tabs" id="tabs" role="group" aria-label="Filter by status">
-        <button type="button" data-filter="all" aria-pressed="true">All</button>
-        <button type="button" data-filter="active" aria-pressed="false">Active</button>
-        <button type="button" data-filter="flagged" aria-pressed="false">Flagged</button>
-        <button type="button" data-filter="frozen" aria-pressed="false">Frozen</button>
-        <button type="button" data-filter="pending" aria-pressed="false">Pending</button>
-      </div>
-      <input class="input-base search-input" type="search" id="searchInput" placeholder="Search ID, scheme, recipient" aria-label="Search disbursements">
-    </div>
-
-    <div class="split split-wide-left mb-6">
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Disbursements <span class="font-mono text-xs muted" id="disbCount"></span></h2>
-          <span class="text-xs muted">Select an ID for details</span>
-        </div>
-        <div class="table-scroll">
-          <table class="data-table" id="disbTable">
-            <thead><tr><th>ID</th><th>Scheme</th><th>Amount</th><th>Checks</th><th>Status</th><th class="hide-mobile">Time</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </section>
-      <section class="panel" id="sidePanel" aria-live="polite"></section>
-    </div>
-
-    <div class="split split-even">
-      <section class="panel">
-        <div class="panel-head"><h2>Anchor records</h2><span class="text-xs muted">Sample values</span></div>
-        <div class="rows" id="anchorList"></div>
-      </section>
-      <section class="panel">
-        <div class="panel-head"><h2>Records by scheme</h2></div>
-        <div class="panel-body space-y-4" id="schemeBars"></div>
-      </section>
-    </div>
-
-    <div class="modal-overlay" id="newDialog" style="display:none">
-      <div class="modal-content dialog-body" role="dialog" aria-modal="true" aria-labelledby="newTitle">
-        <div class="dialog-head">
-          <h2 id="newTitle" class="text-lg">New disbursement</h2>
-          <button type="button" class="icon-btn" data-close aria-label="Close"><svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-        </div>
-        <form id="newForm">
-          <div class="mb-4"><label class="field-label" for="mScheme">Scheme</label><select class="input-base" id="mScheme" required><option value="">Select a scheme</option></select></div>
-          <div class="mb-4"><label class="field-label" for="mRecipient">Recipient ID</label><input class="input-base font-mono" id="mRecipient" placeholder="did:polygonid:…" required></div>
-          <div class="mb-4"><label class="field-label" for="mAmount">Amount in rupees</label><input class="input-base" type="number" min="1" step="1" id="mAmount" placeholder="2000" required></div>
-          <p class="notice mb-4">Demo only. The record stays on this page until you reload. Nothing is sent or written to a blockchain.</p>
-          <button type="submit" class="btn btn-primary w-full">Add demo record</button>
-        </form>
-      </div>
-    </div>
+    <dl class="figures" id="figures"></dl>
+    <div id="books"></div>
   </main>
-
-  <script src="../js/data.js"></script>
-  <script src="../js/auth.js"></script>
-  <script src="../js/ui.js"></script>
-  <script src="../js/sidebar.js"></script>
-  <script>
-const P = PRAMAANIK, ui = P.ui, esc = ui.esc;
-P.initPage('admin', 'dashboard');
-
-let filter = 'all';
-let selectedId = null;
-let demoCount = 0;
-
-function renderStats() {
-  const total = P.disbursements.length;
-  document.getElementById('stats').innerHTML = [
-    ui.stat('Total sanctioned', P.stats.totalSanctioned, 'across sample schemes'),
-    ui.stat('Schemes', P.schemes.length),
-    ui.stat('Disbursements', total),
-    ui.stat('Flagged records', P.disbursements.filter(d => d.status === 'flagged').length, P.flags.length + ' anomaly cases')
-  ].join('');
-}
-
-function renderTable() {
-  const q = document.getElementById('searchInput').value.trim().toLowerCase();
-  const rows = P.disbursements.filter(d =>
-    (filter === 'all' || d.status === filter) &&
-    (!q || [d.id, d.scheme, d.recipient, d.amount].some(v => v.toLowerCase().includes(q))));
-  document.getElementById('disbCount').textContent = '(' + rows.length + ')';
-  document.querySelector('#disbTable tbody').innerHTML = rows.map(d => `
-    <tr class="${d.id === selectedId ? 'selected' : ''}">
-      <td><button type="button" class="row-link" data-select="${esc(d.id)}">${esc(d.id)}</button></td>
-      <td>${esc(d.scheme)}</td>
-      <td class="font-semibold whitespace-nowrap">${esc(d.amount)}</td>
-      <td>${ui.checks(d)}</td>
-      <td>${ui.badge(d.status)}</td>
-      <td class="whitespace-nowrap hide-mobile">${esc(d.time)}</td>
-    </tr>`).join('') || '<tr><td colspan="6" class="empty">No matching disbursements.</td></tr>';
-}
-
-function renderSide() {
-  const panel = document.getElementById('sidePanel');
-  const d = P.disbursements.find(x => x.id === selectedId);
-  if (d) {
-    const flag = P.getFlagByTx(d.id);
-    panel.innerHTML = `
-      <div class="panel-head"><h2>Record detail</h2><button type="button" class="btn btn-secondary btn-sm" data-back>Back to alerts</button></div>
-      <div class="panel-body">
-        <div class="mb-3">${ui.badge(d.status)}</div>
-        <dl class="fields">
-          ${ui.field('ID', esc(d.id), true)}
-          ${ui.field('Amount', esc(d.amount))}
-          ${ui.field('Scheme', esc(d.scheme))}
-          ${ui.field('Stage', esc(ui.stageLabel(d.stage)))}
-          ${ui.field('Recipient', esc(d.recipient), true)}
-          ${ui.field('Checks', ui.checks(d))}
-        </dl>
-        ${d.status === 'flagged' ? `<button type="button" class="btn btn-danger w-full mt-4" data-freeze="${esc(d.id)}">Place hold</button>` : ''}
-        ${flag ? `<p class="text-sm mt-4">${esc(flag.explanation)}</p>` : ''}
-      </div>`;
-    return;
-  }
-  panel.innerHTML = `
-    <div class="panel-head"><h2>Anomaly alerts</h2><span class="badge badge-flagged">${P.flags.length} cases</span></div>
-    <div class="rows">
-      ${P.flags.map(f => `
-        <article>
-          <div class="record-head mb-2"><strong class="text-sm">${esc(f.type)}</strong><span class="font-mono text-xs muted">${esc(f.id)}</span></div>
-          <p class="text-sm mb-3">${esc(f.explanation)}</p>
-          ${ui.riskMeter(f.risk)}
-          <button type="button" class="btn btn-secondary btn-sm mt-3" data-select="${esc(f.txId)}">View record</button>
-        </article>`).join('')}
-    </div>`;
-}
-
-function renderSchemeBars() {
-  const counts = P.schemes.map(s => ({ name: s.name, n: P.disbursements.filter(d => d.scheme === s.name).length }));
-  const max = Math.max(1, ...counts.map(c => c.n));
-  document.getElementById('schemeBars').innerHTML = counts.map(c => `
-    <div class="bar-row"><span>${esc(c.name)}</span><span class="font-mono text-right">${c.n}</span>
-      <div class="risk-bar-track"><div class="risk-bar-fill" style="width:${(c.n / max) * 100}%"></div></div></div>`).join('');
-}
-
-function renderAll() { renderStats(); renderTable(); renderSide(); renderSchemeBars(); }
-
-document.getElementById('anchorList').innerHTML = P.anchors.map(a => `
-  <div class="record-head">
-    <div class="min-w-0"><div class="font-semibold text-sm">${esc(a.chain)}</div><div class="font-mono text-xs muted break-all">Root ${esc(a.root)} · #${a.seq.toLocaleString('en-IN')}</div></div>
-    <div class="text-right shrink-0">${ui.badge(a.status)}<div class="text-xs muted mt-1">${esc(a.time)}</div></div>
-  </div>`).join('');
-
-document.querySelector('main').addEventListener('click', e => {
-  const select = e.target.closest('[data-select]');
-  const freeze = e.target.closest('[data-freeze]');
-  if (select) { selectedId = select.dataset.select; renderTable(); renderSide(); }
-  else if (e.target.closest('[data-back]')) { selectedId = null; renderTable(); renderSide(); }
-  else if (freeze) {
-    const id = freeze.dataset.freeze;
-    if (!confirm('Place a demo hold on ' + id + '? It resets when you reload.')) return;
-    const flag = P.getFlagByTx(id);
-    if (flag) ui.placeHold(flag, 'Admin (this session)');
-    else P.getDisbById(id).status = 'frozen';
-    renderAll();
-  }
-});
-
-document.getElementById('tabs').addEventListener('click', e => {
-  const btn = e.target.closest('[data-filter]');
-  if (!btn) return;
-  filter = btn.dataset.filter;
-  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-  renderTable();
-});
-document.getElementById('searchInput').addEventListener('input', renderTable);
-
-const form = document.getElementById('newForm');
-ui.fillSchemes(document.getElementById('mScheme'));
-ui.wireDialog('newDialog', () => form.reset());
-document.getElementById('newBtn').addEventListener('click', () => ui.openDialog('newDialog'));
-form.addEventListener('submit', e => {
-  e.preventDefault();
-  demoCount++;
-  P.disbursements.unshift({
-    id: 'DEMO-' + String(demoCount).padStart(3, '0'),
-    scheme: document.getElementById('mScheme').value,
-    stage: 'Sanctioned',
-    amount: ui.rupees(Number(document.getElementById('mAmount').value)),
-    recipient: document.getElementById('mRecipient').value.trim(),
-    time: 'just now', status: 'pending', gst: false, bank: false, geo: false
-  });
-  ui.closeDialog('newDialog', () => form.reset());
-  renderAll();
-});
-
-renderAll();
-  </script>
-  <script src="../js/motion.js"></script>
+  <script src="/js/seed.js"></script>
+  <script src="/js/store.js"></script>
+  <script src="/js/format.js"></script>
+  <script src="/js/routes.js"></script>
+  <script src="/js/merkle.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/admin.js"></script>
 </body>
 </html>

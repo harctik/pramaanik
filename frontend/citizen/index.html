@@ -1,105 +1,42 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <title>PRAMAANIK · Citizen portal</title>
-  <meta name="description" content="PRAMAANIK public fund transparency demo: citizen view with sample data.">
-  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../css/style.css">
-  <link rel="stylesheet" href="../css/motion.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Receipts · PRAMAANIK</title>
+  <meta name="description" content="Every payment in the sample ledger. Search by payee, purpose, place or ID.">
+  <meta name="theme-color" content="#0b0b0b">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/vt.js"></script>
 </head>
-<body>
-  <div id="mobileHeader"></div>
-  <aside class="sidebar" id="sidebar"></aside>
-  <main class="main-content">
+<body data-area="citizen" data-page="home">
+  <a class="skip" href="#main">Skip to content</a>
+  <header id="shell"></header>
+  <div id="notice"></div>
+  <main id="main" tabindex="-1">
+    <noscript><p class="empty">This page needs JavaScript. Turn it on and reload.</p></noscript>
     <div class="page-head">
-      <div>
-        <h1>Public fund records</h1>
-        <p>See where sample scheme money went, raise a grievance, or look up an anomaly case.</p>
-      </div>
+      <h1>Receipts</h1>
+      <p>Every payment in the sample, newest first. Open one to follow it from sanction to last mile.</p>
     </div>
-
-    <div class="stat-row" id="stats"></div>
-
-    <nav class="card-list action-list mb-8" aria-label="Things you can do">
-      <a href="trace.html"><strong>Trace funds</strong><p class="text-sm muted mt-1">Look up a disbursement and its history.</p></a>
-      <a href="grievances.html"><strong>Grievances</strong><p class="text-sm muted mt-1">Read complaints or add a demo one.</p></a>
-      <a href="verify.html"><strong>Look up a case</strong><p class="text-sm muted mt-1">Check the sample proof status of an anomaly case.</p></a>
-    </nav>
-
-    <div class="toolbar">
-      <div class="tabs" id="tabs" role="group" aria-label="Filter by status">
-        <button type="button" data-filter="all" aria-pressed="true">All</button>
-        <button type="button" data-filter="active" aria-pressed="false">Active</button>
-        <button type="button" data-filter="flagged" aria-pressed="false">Flagged</button>
-        <button type="button" data-filter="pending" aria-pressed="false">Pending</button>
-      </div>
-      <input class="input-base search-input" type="search" id="searchInput" placeholder="Search ID or scheme" aria-label="Search disbursements">
-    </div>
-
-    <section class="panel mb-6">
-      <div class="table-scroll">
-        <table class="data-table" id="pubTable">
-          <thead><tr><th>ID</th><th>Scheme</th><th>Amount</th><th>Status</th><th class="hide-mobile">Time</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head"><h2>Recent grievances</h2><a class="link text-sm" href="grievances.html">View all</a></div>
-      <div class="rows" id="grievancePreview"></div>
+    <form id="search" role="search">
+      <label class="field"><span>Search by payee, purpose, place or payment ID</span><input class="input" id="q" type="search" autocomplete="off"></label>
+    </form>
+    <section id="held" class="section-top"></section>
+    <section class="section-top">
+      <h2 id="listTitle">All payments</h2>
+      <div class="gap-top" id="list"></div>
     </section>
   </main>
-  <script src="../js/data.js"></script>
-  <script src="../js/auth.js"></script>
-  <script src="../js/ui.js"></script>
-  <script src="../js/sidebar.js"></script>
-  <script>
-const P = PRAMAANIK, ui = P.ui, esc = ui.esc;
-P.initPage('citizen', 'dashboard');
-let filter = 'all';
-
-document.getElementById('stats').innerHTML = [
-  ui.stat('Schemes', P.schemes.length),
-  ui.stat('Total sanctioned', P.stats.totalSanctioned, 'across sample schemes'),
-  ui.stat('Disbursements', P.disbursements.length),
-  ui.stat('Open grievances', P.grievances.filter(g => g.status === 'open').length)
-].join('');
-
-function renderTable() {
-  const q = document.getElementById('searchInput').value.trim().toLowerCase();
-  const rows = P.disbursements.filter(d =>
-    (filter === 'all' || d.status === filter) &&
-    (!q || d.id.toLowerCase().includes(q) || d.scheme.toLowerCase().includes(q)));
-  document.querySelector('#pubTable tbody').innerHTML = rows.map(d => `
-    <tr>
-      <td><a class="row-link" href="trace.html?tx=${encodeURIComponent(d.id)}">${esc(d.id)}</a></td>
-      <td>${esc(d.scheme)}</td>
-      <td class="font-semibold whitespace-nowrap">${esc(d.amount)}</td>
-      <td>${ui.badge(d.status)}</td>
-      <td class="whitespace-nowrap hide-mobile">${esc(d.time)}</td>
-    </tr>`).join('') || '<tr><td colspan="5" class="empty">No matching disbursements.</td></tr>';
-}
-
-document.getElementById('tabs').addEventListener('click', e => {
-  const btn = e.target.closest('[data-filter]');
-  if (!btn) return;
-  filter = btn.dataset.filter;
-  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
-  renderTable();
-});
-document.getElementById('searchInput').addEventListener('input', renderTable);
-
-document.getElementById('grievancePreview').innerHTML = P.grievances.slice(0, 3).map(g => `
-  <article>
-    <div class="record-head mb-2"><strong class="text-sm">${esc(g.title)}</strong>${ui.badge(g.status)}</div>
-    <p class="text-sm mb-2">${esc(g.description)}</p>
-    <div class="text-xs muted">${esc(g.scheme)} · ${g.responseCount} response${g.responseCount === 1 ? '' : 's'}</div>
-  </article>`).join('');
-
-renderTable();
-  </script>
-  <script src="../js/motion.js"></script>
+  <script src="/js/seed.js"></script>
+  <script src="/js/store.js"></script>
+  <script src="/js/format.js"></script>
+  <script src="/js/routes.js"></script>
+  <script src="/js/merkle.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/citizen.js"></script>
 </body>
 </html>
