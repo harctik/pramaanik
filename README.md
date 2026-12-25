@@ -2,106 +2,96 @@
 
 # PRAMAANIK
 
-PRAMAANIK (ChainLedger) is a prototype for following government scheme money from sanction to the last recipient. It combines Solidity contracts that record disbursements and their stages, a graph neural network that scores transaction patterns, and role-based portals for treasury staff, auditors and citizens.
+A prototype for following government scheme money from sanction to the last recipient. Treasury staff record payments, auditors hold the ones that look wrong, and anyone can trace a payment. This repository holds a browser demo of the three portals, Solidity contracts that model the same rules, and some supporting services.
 
-It is a demonstration project. It is not deployed for any government body, is not affiliated with or endorsed by one, and has not had a security audit or a compliance review.
+It is a demonstration project. It is not deployed for any government body, is not affiliated with or endorsed by one, and has had no security audit or compliance review. All names, schemes, places and amounts in the demo are invented.
 
-Live demo: <https://pramaanik.vercel.app> (the hosted copy may not match the code on this branch).
+![Landing page](docs/screenshots/landing.png)
 
-![Landing page with the three portals](docs/screenshots/home.png)
+## The demo
 
-## What works today
+The demo in `frontend/` is plain HTML, CSS and JavaScript with no build step.
 
-The web demo in `frontend/` is static HTML, CSS and JavaScript. Every figure on it comes from sample data in `frontend/js/data.js`.
+What works, in your browser:
 
-- The portals do not read from or write to a blockchain. Forms add records in the page, and they disappear on reload.
-- Transaction IDs, risk scores, proof status, anchor entries, history timelines, people, vendors and findings are illustrative. This includes references to audit reports and government registries inside the sample text. Do not treat any of it as fact.
-- Wallet sign-in is simulated. The landing page shows a Privado ID (iden3comm) request as a QR code, and "Continue with simulated sign-in" opens a portal without checking a proof. Sessions live in `localStorage` and are checked only in the browser.
+- Choose Admin, Auditor or Citizen. This only sets a role in `localStorage`; there is no account and nothing is protected.
+- One shared sample ledger. An admin places a hold on a case, the citizen's trace shows the payment on hold, the auditor releases it, and the payment goes back to the state it was in. All of it survives a reload. "Reset sample" in the page banner restores the starting data.
+- New payments (the demo asks for a second officer above Rs 50 lakh, a setting of the demo), signatures, grievances and replies.
+- A public trace for every payment, a schemes page, and a record check. The check recomputes SHA-256 Merkle roots over the sample records in the browser, and a changed record visibly breaks the root.
 
-The contracts and backend services are separate pieces. The static demo is not connected to them.
+What is sample:
 
-| Admin | Auditor |
+- The data is generated in `frontend/js/seed.js`, with dates set relative to the day you open it.
+- Nothing is written to a blockchain, no bank, tax or land record is contacted, and no model scores the payments. Risk scores and check results are fixed values.
+
+| Admin ledger | Auditor case file |
 |---|---|
-| ![Admin dashboard](docs/screenshots/admin-overview.png) | ![Auditor anomaly flags](docs/screenshots/auditor-flags.png) |
+| ![Admin ledger](docs/screenshots/admin-ledger.png) | ![Auditor case file](docs/screenshots/auditor-case.png) |
 
-![Citizen fund trace](docs/screenshots/citizen-trace.png)
+![Citizen receipt trail](docs/screenshots/citizen-trace.png)
 
-## Run the web demo
+### Run it
 
-Requires Python 3. There is no build step.
+Requires Node 20 or later.
 
 ```bash
-git clone https://github.com/harctik/pramaanik.git
-cd pramaanik
-python -m http.server 8000 --bind 127.0.0.1 --directory frontend
+npm start            # http://127.0.0.1:4102
+npm test             # unit tests
+npx playwright install chromium
+npm run test:e2e     # browser tests at desktop and phone width
 ```
 
-Open <http://127.0.0.1:8000>. Web fonts load from Google Fonts.
-
-Vercel serves the same `frontend/` folder (see `vercel.json`).
-
-`server.js` is an alternative Node server on port 3333. It listens on all network interfaces, tries to open a public ngrok tunnel, and its sign-in callback marks any POSTed session as verified. Do not expose it to a network you do not trust.
-
-### Local test sign-in
-
-When the static site is opened on `localhost`, `127.0.0.1`, `[::1]` or a `*.localhost` name, the landing page also shows a test sign-in form. It opens the Admin portal with sample data. The form is hidden on other hosts, including the live demo. The test credentials are in the script in `frontend/index.html`.
-
-This is a convenience for local testing, not access control. The check runs entirely in the browser, and the portals already rely on a simulated session. Do not reuse these credentials anywhere.
+`scripts/serve.js` applies the same rules as `vercel.json` (clean URLs, custom 404, headers), so a page that works there works on the host. It listens on 127.0.0.1 unless `HOST` is set.
 
 ## Smart contracts
 
-The sources are in `contracts/src` (Solidity 0.8.24, OpenZeppelin upgradeable libraries). `contracts/script/Deploy.s.sol` deploys the first eight.
+Sources are in `contracts/src` (Solidity 0.8.24, OpenZeppelin upgradeable). `script/Deploy.s.sol` deploys the first eight behind UUPS proxies.
 
 | Contract | What the code does |
 |---|---|
-| `SchemeRegistry` | Registers schemes. Rejects a recorded disbursement if the scheme is not active or the amount would exceed its budget. An auditor can freeze a scheme. |
-| `FundFlow` | Admins create disbursements, and the receiver's government level must be below the sender's. Enforces a stage transition table. Larger amounts need approval from two admin accounts before `advanceStage`. An oracle role can flag records, and an auditor can freeze them. GST, bank and geotag results are stored as supplied by the caller and are not enforced. |
+| `SchemeRegistry` | Registers schemes and rejects a disbursement if the scheme is not active or the amount would exceed its budget. An auditor can freeze a scheme and only an auditor can lift that freeze. |
+| `FundFlow` | Admins create disbursements, and the receiver's government level must be below the sender's. A stage table limits transitions. Amounts above Rs 5 crore (`MULTISIG_THRESHOLD`) must start at Sanctioned and need approval from two admins other than the creator. Oracles can flag a record, auditors can freeze it, and clearing a flag restores the stage it came from. GST, bank and geotag results are stored as supplied and not enforced. |
 | `AccessGovernance` | Registry of DID strings, credential hashes and roles, with deactivation. The other contracts keep their own roles and do not consult it. |
-| `AnomalyOracle` | Stores model hashes and predictions. Requires an external proof verifier, which is not in this repository. `Deploy.s.sol` leaves it unset, so submissions revert until one is configured. |
-| `BatchVerifier` | Stores Merkle roots of proof batches and checks inclusion. With no verifier address it accepts every batch (mock mode). Its gas-saved figure is a fixed estimate, not a measurement. |
+| `AnomalyOracle` | Stores model hashes and predictions. Needs an external proof verifier that is not in this repository, so submissions revert until one is set. A failed flag call emits `FlagFailed`. |
+| `BatchVerifier` | Stores Merkle roots of proof batches and checks inclusion. Without a verifier address a batch stays unverified until `setBatchVerifier` is called. |
 | `Anchor` | Stores Merkle checkpoints and records references to publications on other chains. |
-| `ConstitutionalCompliance` | Holds five rule labels. An authorised account records violations and escalations by hand. Nothing is checked automatically, and no external authority or filing system is contacted. |
-| `GrievancePortal` | Filing, acknowledgement, review, resolution and escalation of grievances. Anyone can trigger escalation of an unacknowledged grievance after 72 hours. Assisted filing stores a nullifier without verifying a zero-knowledge proof. |
+| `ConstitutionalCompliance` | Holds five rule labels. An authorised account records violations and escalations by hand. Nothing is checked automatically. |
+| `GrievancePortal` | Filing, acknowledgement, review, resolution and escalation of grievances. Assisted filing stores a nullifier without verifying a zero-knowledge proof. |
 | `GrievancePaymaster` | Stub, not deployed. It approves every sponsorship request. Do not fund it. |
-
-See [Known issues](#known-issues) before relying on any of these rules.
 
 ### Build and test
 
-Requires [Foundry](https://book.getfoundry.sh/). The Solidity dependencies are not vendored and no remappings are committed. The following is a suggested setup and has not been run for this README.
+Requires [Foundry](https://book.getfoundry.sh/). Libraries are not vendored; `remappings.txt` is committed.
 
 ```bash
 cd contracts
-forge install --no-git foundry-rs/forge-std \
+forge install --no-git foundry-rs/forge-std@v1.9.7 \
   OpenZeppelin/openzeppelin-contracts@v5.1.0 \
   OpenZeppelin/openzeppelin-contracts-upgradeable@v5.1.0
-printf '%s\n' \
-  '@openzeppelin/contracts-upgradeable/=lib/openzeppelin-contracts-upgradeable/contracts/' \
-  '@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/' \
-  'forge-std/=lib/forge-std/src/' > remappings.txt
-forge build
 forge test
 ```
 
-`contracts/test` holds 40 test functions, three of them fuzz tests, with 10,000 fuzz runs configured in `foundry.toml`. No test results or coverage report are committed. The CI workflow calls `forge install` without naming dependencies, so check its status before relying on it.
+Set `PRIVATE_KEY` and `BESU_RPC_URL`, then `forge script script/Deploy.s.sol --broadcast --rpc-url $BESU_RPC_URL` from `contracts/` to deploy. `script/SeedDemo.s.sol` adds sample records afterwards and reads the contract addresses from environment variables.
 
-To deploy, set `PRIVATE_KEY` and `BESU_RPC_URL`, then run the following from `contracts/`. The deploy script does not create proxies.
+### Local chain
+
+`docker-compose.yml` describes a four-validator Hyperledger Besu QBFT network (chain ID 1337) with the services, IPFS, Neo4j, Redis, Prometheus and Grafana, plus the static demo as `web`. Validator keys are not stored in the repository. Generate them first:
 
 ```bash
-forge script script/Deploy.s.sol --broadcast --rpc-url $BESU_RPC_URL
+node scripts/gen-besu-config.js
+cp .env.example .env     # fill in the required passwords
+docker compose --env-file besu-config/bootnode.env --env-file besu-config/deployer.env --env-file .env up --build
 ```
 
-`script/SeedDemo.s.sol` adds sample records after deployment. Its header lists how to run it, and it reads the contract addresses from environment variables.
+The script writes fresh node keys, a genesis file with a funded deployer account, and two env files, all git-ignored. Only the demo (`web`) and the Besu nodes have been started in the checks for this repository; the other services are described below as the code reads, not as run.
 
 ## Anomaly model
 
 `services/gnn/main.py` defines a relational graph convolutional network with PyTorch Geometric: three `RGCNConv` layers, 16 input features, 64 hidden units, five relation types, batch normalisation after the first two layers, dropout 0.3 and a sigmoid output.
 
-No model checkpoint is committed. Unless `MODEL_CHECKPOINT` points to one, the service trains on synthetic data at startup. The accuracy it logs then is measured on the training data, and if a checkpoint is loaded, the reported accuracy is a fixed value in the code. The explanation text is chosen from preset strings by score, so it is not evidence that a particular fraud pattern was found. The drift figure labelled PSI is a normalised shift in means. The shell-company check is a separate in-memory rule score.
+No model checkpoint is committed. Unless `MODEL_CHECKPOINT` points to one, the service trains on synthetic data at startup, and the accuracy it logs is measured on the training data. The explanation text is chosen from preset strings by score, so it is not evidence that a particular pattern was found.
 
-### Held-out evaluation
-
-These results are committed in [`services/gnn/eval/results.json`](services/gnn/eval/results.json) and produced by [`rgcn_heldout_eval.py`](services/gnn/eval/rgcn_heldout_eval.py): 5 seeds, a 70/15/15 split, with the epoch chosen by validation F1.
+Held-out results from [`services/gnn/eval/results.json`](services/gnn/eval/results.json), produced by [`rgcn_heldout_eval.py`](services/gnn/eval/rgcn_heldout_eval.py) (5 seeds, 70/15/15 split):
 
 | Metric | Mean | Std |
 |---|---|---|
@@ -110,53 +100,29 @@ These results are committed in [`services/gnn/eval/results.json`](services/gnn/e
 | F1 | 0.953 | 0.028 |
 | ROC-AUC | 0.999 | 0.001 |
 
-All data is synthetic (Gaussian features on a chain graph), and the evaluation is transductive. The script trains its own copy of the architecture and shuffles node order, unlike the service. The numbers show that the pipeline learns the generator's signal. They say nothing about performance on real disbursement data. See the [evaluation notes](services/gnn/eval/README.md).
-
-With `numpy`, `torch`, `torch-geometric` and `scikit-learn` installed:
-
-```bash
-python services/gnn/eval/rgcn_heldout_eval.py
-```
+The data is synthetic and the evaluation is transductive, so these numbers show the pipeline learns the generator's signal and say nothing about real disbursement data. See the [evaluation notes](services/gnn/eval/README.md).
 
 ## Other services
 
 | Path | State |
 |---|---|
-| `services/oracle` | Express endpoints for GST, bank-account and geotag checks. Without API settings they return mock answers. The external integrations have not been verified against any real service. |
+| `services/oracle` | Express endpoints for GST, bank-account and geotag checks. Without API settings they return mock answers. Not verified against any real service. |
 | `services/zkml` | Redis worker and HTTP API that call EZKL. No ONNX model is committed. `DEMO_MODE=true` returns placeholder bytes, not a proof. |
-| `services/anchor` | Listens for checkpoint events and publishes them to mirror contracts on Polygon Amoy and every tenth one to Sepolia. The mirror contracts are not in this repository, and this service does not create checkpoints. |
-| `services/storage` | Encrypts uploads with AES-256-GCM and stores them on IPFS. Its encryption metadata is held in memory. Without `STORAGE_MASTER_KEY`, a new random key is generated at each start. |
+| `services/anchor` | Publishes checkpoint events to mirror contracts on Polygon Amoy and Sepolia. The mirror contracts are not in this repository. |
+| `services/storage` | Encrypts uploads with AES-256-GCM and stores them on IPFS. Metadata is held in memory. |
 | `services/common/kms.ts` | Key-provider scaffolding. The AWS KMS signing path is not implemented. |
-| `apps/web` | Next.js 16 and React 19 version of the portals. It was not part of the redesign shown above. Run it with `npm ci` and `npm run dev` from that folder (not tested for this README). |
-
-`docker-compose.yml` describes a four-validator Hyperledger Besu QBFT network (chain ID 1337, 2-second blocks) alongside the services, IPFS, Neo4j, Redis, Prometheus and Grafana. **The full stack does not currently start with one command:** the `web` service expects `apps/web/Dockerfile`, which does not exist. The rest of the stack has not been tested for this README.
-
-The validator keys in `besu-config/` are committed to a public repository. Treat them as compromised and use them only on a throwaway local network. Never commit a `.env` file or a real private key; `.env.example` lists the variables.
-
-## Known issues
-
-Found by reading the code. They are not fixed here.
-
-- **Approval threshold:** `FundFlow.MULTISIG_THRESHOLD` is `500000000` paisa, which is Rs 50 lakh, although the comment says Rs 5 crore.
-- **Approvals:** any two `ADMIN_ROLE` accounts qualify, including the creator. There is no fixed set of three signers. `submitUtilizationCert` bypasses the approval check, and `verifyUtilizationCert` does not require a pending certificate.
-- **Deployment:** the script passes the `AnomalyOracle` address as the batch verifier, although it lacks the expected function. UUPS contracts are deployed without proxies, so upgrades will not work.
-- **Oracle:** a prediction's proof is not bound to its disbursement ID or score. A failed flag call is ignored. The oracle's flag threshold (5000) differs from the score at which `FundFlow` changes stage (7500).
-- **Scheme freeze:** an admin can undo an auditor's freeze through `setSchemeStatus`.
-- **Seed data:** several large amounts in `SeedDemo.s.sol` are 100 times the rupee values in their comments.
-- **zkML worker:** its Dockerfile does not install FastAPI or Uvicorn. The retry marker is dropped when a job is parsed, so a job that keeps timing out can be re-queued indefinitely.
-- **GNN API:** `/predict` turns its own 422 errors into 400 responses.
-- **Monitoring:** Prometheus targets a `besu` host that Compose does not define, and only the first Besu node enables HTTP RPC.
+| `apps/web` | An earlier Next.js version of the portals. It is not the deployed demo and is not built in CI. |
 
 ## Repository layout
 
 ```
-frontend/       static web demo (deployed by vercel.json)
+frontend/       the browser demo (deployed by vercel.json)
+scripts/        local server, Besu config generator
+tests/          unit tests and browser tests
 contracts/      Solidity sources, tests and scripts
 services/       gnn, zkml, oracle, anchor, storage, common
-apps/web/       Next.js portals
-besu-config/    local network genesis and development keys
-config/         Prometheus and alert configuration
-data/           synthetic data generator
+apps/web/       earlier Next.js portals
+besu-config/    genesis template (keys are generated)
 docs/           notes and screenshots
 ```
 
@@ -164,13 +130,11 @@ docs/           notes and screenshots
 
 [Architecture](ARCHITECTURE.md), [security notes](SECURITY.md), [research report](RESEARCH_REPORT.md), [judges' document](PRAMAANIK_JUDGES_DOCUMENT.md), [threat model](docs/threat-model.md), [DPDP notes](docs/dpdp-compliance.md), [disaster recovery](docs/disaster-recovery.md) and [demo script](docs/demo-script.md).
 
-These describe design intent and targets, and were not checked against the code for this README. Where they differ from the code, the code is accurate. Nothing in them is a certification or a statement of legal or regulatory compliance.
+These describe design intent and were not checked against the code. Where they differ from the code, the code is accurate. Nothing in them is a certification or a statement of legal or regulatory compliance.
 
 ## Team
 
-Built by Harctik (BCA Sem 6, U03BV23S0127) and team for the Cybersecurity & Blockchain track, Problem Statement 1: Public Fund Flow Tracking.
-
-Team repository link: <https://github.com/Clueless-Coderz/pramaanik>
+Built by Harctik and team for the Cybersecurity & Blockchain track, Problem Statement 1: Public Fund Flow Tracking.
 
 ## License
 
