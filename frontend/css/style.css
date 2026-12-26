@@ -436,3 +436,5 @@ dialog.sheet.closing::backdrop { animation: fade-out .22s both; }
   .bead { display: none; }
   .clamp.is-freed::before, .clamp.is-freed::after { display: none; }
 }
+
+.grid td.lead > strong.mono { white-space: nowrap; }
