@@ -1,50 +1,53 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <title>PRAMAANIK · Proof records</title>
-  <meta name="description" content="PRAMAANIK public fund transparency demo: sample proof records.">
-  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="../css/style.css">
-  <link rel="stylesheet" href="../css/motion.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Record check · PRAMAANIK</title>
+  <meta name="description" content="Change a figure in a sealed batch and watch the Merkle root break.">
+  <meta name="theme-color" content="#0b0b0b">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-ext-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-mono-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-mono-latin-ext-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/vt.js"></script>
 </head>
-<body>
-  <div id="mobileHeader"></div>
-  <aside class="sidebar" id="sidebar"></aside>
-  <main class="main-content">
+<body data-area="auditor" data-page="proofs">
+  <a class="skip" href="#main">Skip to content</a>
+  <header id="shell"></header>
+  <div id="notice"></div>
+  <main id="main" tabindex="-1">
+    <noscript><p class="empty">This page needs JavaScript. Turn it on and reload.</p></noscript>
     <div class="page-head">
-      <div>
-        <h1>Proof records</h1>
-        <p>The design attaches a zero-knowledge proof of the model's output to each anomaly case.</p>
-      </div>
+      <h1>Record check</h1>
+      <p>A sample batch is sealed under one root. Change any amount below and every hash above it stops matching. The roots are worked out in your browser; nothing is on a chain.</p>
     </div>
-    <p class="notice mb-6">No proofs are generated or checked in this demo. The statuses below are sample values.</p>
-    <section class="panel">
-      <div class="overflow-x-auto">
-        <table class="data-table">
-          <thead><tr><th>Case</th><th>Model</th><th>Record</th><th>Risk</th><th>Sample status</th><th>Time</th></tr></thead>
-          <tbody id="proofRows"></tbody>
-        </table>
+    <div class="register">
+      <div class="row gap-top">
+        <div class="chips" id="batchChips" role="group" aria-label="Batch"></div>
+        <button type="button" class="btn" id="tamper" data-action="tamper">Add &#8377;1,000 to the first record</button>
       </div>
-    </section>
+      <div id="verdict" class="verdict gap-top">
+        <span id="verdictText" role="status">Working out the roots.</span>
+        <button type="button" class="btn" id="restore" data-action="restore" hidden>Restore the figures</button>
+      </div>
+      <div id="tree" class="tree"></div>
+      <div id="roots"></div>
+      <h2 class="section-top">Records in this batch</h2>
+      <ul class="records-edit gap-top" id="records"></ul>
+    </div>
   </main>
-  <script src="../js/data.js"></script>
-  <script src="../js/auth.js"></script>
-  <script src="../js/ui.js"></script>
-  <script src="../js/sidebar.js"></script>
-  <script>
-const P = PRAMAANIK, ui = P.ui, esc = ui.esc;
-P.initPage('auditor', 'proofs');
-document.getElementById('proofRows').innerHTML = P.flags.map(f => `
-  <tr>
-    <td class="font-mono whitespace-nowrap">${esc(f.id)}</td>
-    <td class="font-mono whitespace-nowrap">${esc(f.model)}</td>
-    <td class="font-mono whitespace-nowrap">${esc(f.proof)}</td>
-    <td class="font-mono font-semibold" style="color:${ui.riskColor(f.risk)}">${Math.round(f.risk / 100)}%</td>
-    <td>${f.proofVerified ? ui.badge('active', 'Marked verified') : ui.badge('pending')}</td>
-    <td class="whitespace-nowrap">${esc(f.time)}</td>
-  </tr>`).join('');
-  </script>
-  <script src="../js/motion.js"></script>
+  <script src="/js/seed.js"></script>
+  <script src="/js/store.js"></script>
+  <script src="/js/format.js"></script>
+  <script src="/js/routes.js"></script>
+  <script src="/js/merkle.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/auditor.js"></script>
 </body>
 </html>

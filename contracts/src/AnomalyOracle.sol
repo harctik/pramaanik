@@ -50,7 +50,7 @@ contract AnomalyOracle is AccessControlUpgradeable, UUPSUpgradeable {
     uint256 public totalVerified;
 
     // Risk threshold for auto-flagging (in basis points)
-    uint256 public autoFlagThreshold;           // default: 5000 (50%)
+    uint256 public autoFlagThreshold;           // default: 7500 (75%), the score at which FundFlow holds a record
 
     // ─── Events ──────────────────────────────────────────────────────────
     event ModelCommitted(bytes32 indexed modelHash, string ipfsCid, uint64 committedAt);
@@ -60,6 +60,7 @@ contract AnomalyOracle is AccessControlUpgradeable, UUPSUpgradeable {
         uint256 riskScore,
         bool verified
     );
+    event FlagFailed(bytes32 indexed disbursementId, bytes32 indexed proofHash);
     event VerifierUpdated(address indexed oldVerifier, address indexed newVerifier);
     event AutoFlagThresholdUpdated(uint256 oldThreshold, uint256 newThreshold);
 
@@ -87,7 +88,7 @@ contract AnomalyOracle is AccessControlUpgradeable, UUPSUpgradeable {
 
         verifierContract = _verifierContract;
         fundFlowContract = _fundFlowContract;
-        autoFlagThreshold = 5000; // 50%
+        autoFlagThreshold = 7500; // 75%, matches FundFlow.flagSuspicious
     }
 
     // ─── Model Management ────────────────────────────────────────────────
@@ -167,10 +168,8 @@ contract AnomalyOracle is AccessControlUpgradeable, UUPSUpgradeable {
                     _explanation
                 )
             );
-            // We don't revert if the flag call fails — the prediction is still recorded
-            if (!success) {
-                // Emit event for off-chain monitoring
-            }
+            // The prediction stays recorded if the flag call fails; the event lets monitoring see it
+            if (!success) emit FlagFailed(_disbursementId, proofHash);
         }
     }
 

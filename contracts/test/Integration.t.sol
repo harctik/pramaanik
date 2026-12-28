@@ -9,6 +9,13 @@ import "../src/Anchor.sol";
 import "../src/GrievancePortal.sol";
 import "../src/BatchVerifier.sol";
 
+/// @dev Stands in for the generated aggregation verifier.
+contract MockBatchVerifier {
+    function verify(bytes calldata, bytes32) external pure returns (bool) {
+        return true;
+    }
+}
+
 /// @title Integration Test — Full Pipeline
 /// @notice Gap #8 Fix: End-to-end integration tests covering the complete flow:
 ///         Sanction → Oracle → GNN → Proof → On-Chain Flag → Anchor
@@ -49,7 +56,7 @@ contract IntegrationTest is Test {
         grievance.initialize(admin);
 
         batchVerifier = new BatchVerifier();
-        batchVerifier.initialize(admin, address(0));
+        batchVerifier.initialize(admin, address(new MockBatchVerifier()));
 
         // ─── Wire Up Roles ───────────────────────────────────────────
         vm.startPrank(admin);
@@ -127,7 +134,7 @@ contract IntegrationTest is Test {
         anchor.createCheckpoint(root, 1);
 
         // 5. Verify checkpoint
-        (bytes32 storedRoot,, uint256 count,,) = anchor.checkpoints(0);
+        (bytes32 storedRoot,, uint256 count,,,) = anchor.checkpoints(0);
         assertEq(storedRoot, root);
         assertEq(count, 1);
     }
@@ -221,7 +228,7 @@ contract IntegrationTest is Test {
             root,
             4,
             keccak256("rgcn_v2.3"),
-            "" // empty aggregated proof (mock mode)
+            "" // the test verifier accepts any proof bytes
         );
 
         // Verify p1 inclusion
@@ -351,13 +358,13 @@ contract IntegrationTest is Test {
         fundFlow.grantRole(fundFlow.ADMIN_ROLE(), admin2);
         fundFlow.grantRole(fundFlow.ADMIN_ROLE(), admin3);
 
-        // Create a >₹5Cr disbursement (triggers multi-sig)
+        // Create a disbursement above ₹5 Cr (needs approval)
         bytes32 toDid = keccak256("did:polygonid:state_treasury");
         bytes32 disbId = fundFlow.createDisbursement(
             schemeId,
             FundFlow.FlowStage.Sanctioned,
             toDid,
-            600000000, // ₹6 Crore — above ₹5Cr threshold
+            6_000_000_000, // ₹6 Crore in paisa, above the ₹5 Cr threshold
             keccak256("doc_high_value"),
             "ipfs://doc/highvalue",
             true, true, true,
@@ -366,19 +373,26 @@ contract IntegrationTest is Test {
         );
         vm.stopPrank();
 
-        // Verify multi-sig is required and creator auto-approved (count=1)
+        // Approval is required and the creator does not count
         FundFlow.Disbursement memory d = fundFlow.getDisbursement(disbId);
         assertTrue(d.multiSigRequired);
-        assertEq(d.approvalCount, 1);
+        assertEq(d.approvalCount, 0);
         assertFalse(fundFlow.isFullyApproved(disbId));
 
-        // Advancing should fail — only 1 of 2 approvals
+        // The creator cannot approve their own record
+        vm.prank(admin);
+        vm.expectRevert("Creator cannot approve");
+        fundFlow.approveMultiSig(disbId);
+
+        // One approval is not enough to move it
+        vm.prank(admin2);
+        fundFlow.approveMultiSig(disbId);
         vm.prank(admin);
         vm.expectRevert();
         fundFlow.advanceStage(disbId, FundFlow.FlowStage.ReleasedToState);
 
         // Second official approves
-        vm.prank(admin2);
+        vm.prank(admin3);
         fundFlow.approveMultiSig(disbId);
 
         // Now it's fully approved

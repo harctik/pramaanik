@@ -74,6 +74,12 @@ contract BatchVerifier is AccessControlUpgradeable, UUPSUpgradeable {
         batchVerifierContract = _batchVerifier;
     }
 
+    /// @notice Set the aggregation-proof verifier contract.
+    function setBatchVerifier(address _verifier) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        require(_verifier.code.length > 0, "Verifier must be a contract");
+        batchVerifierContract = _verifier;
+    }
+
     // ─── Batch Submission ────────────────────────────────────────────
 
     /// @notice Submit a batch of proof hashes as a single Merkle root.
@@ -152,9 +158,8 @@ contract BatchVerifier is AccessControlUpgradeable, UUPSUpgradeable {
         view
         returns (bool)
     {
-        if (batchVerifierContract == address(0)) {
-            return true; // Mock mode for demo
-        }
+        // Without a verifier contract a batch is recorded but never marked verified
+        if (batchVerifierContract == address(0)) return false;
         (bool success, bytes memory result) = batchVerifierContract.staticcall(
             abi.encodeWithSignature("verify(bytes,bytes32)", _proof, _batchRoot)
         );

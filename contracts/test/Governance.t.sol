@@ -19,6 +19,11 @@ contract GovernanceTest is Test {
     address public citizen2 = address(0x4);
     address public unauthorized = address(0x5);
 
+    // Read once: an external getter inside a call's arguments would use up vm.prank
+    bytes32 internal citizenRole;
+    bytes32 internal auditorRole;
+    bytes32 internal upgraderRole;
+
     function setUp() public {
         // Deploy ConstitutionalCompliance
         compliance = new ConstitutionalCompliance();
@@ -27,6 +32,9 @@ contract GovernanceTest is Test {
         // Deploy AccessGovernance
         accessGov = new AccessGovernance();
         accessGov.initialize(admin);
+        citizenRole = accessGov.CITIZEN_ROLE();
+        auditorRole = accessGov.AUDITOR_ROLE();
+        upgraderRole = accessGov.UPGRADER_ROLE();
 
         // Grant CAG_ROLE to auditor
         vm.startPrank(admin);
@@ -241,7 +249,7 @@ contract GovernanceTest is Test {
             citizen1,
             "did:polygonid:citizen_001",
             keccak256("vc_hash_citizen1"),
-            accessGov.CITIZEN_ROLE()
+            citizenRole
         );
 
         assertTrue(accessGov.isActiveIdentity(citizen1));
@@ -257,13 +265,13 @@ contract GovernanceTest is Test {
         vm.startPrank(admin);
         accessGov.registerIdentity(
             citizen1, "did:polygonid:c1",
-            keccak256("vc1"), accessGov.CITIZEN_ROLE()
+            keccak256("vc1"), citizenRole
         );
-        assertTrue(accessGov.hasRole(accessGov.CITIZEN_ROLE(), citizen1));
+        assertTrue(accessGov.hasRole(citizenRole, citizen1));
 
         accessGov.deactivateIdentity(citizen1);
         // Role should be revoked — not just cosmetic
-        assertFalse(accessGov.hasRole(accessGov.CITIZEN_ROLE(), citizen1));
+        assertFalse(accessGov.hasRole(citizenRole, citizen1));
         vm.stopPrank();
     }
 
@@ -271,22 +279,22 @@ contract GovernanceTest is Test {
         vm.startPrank(admin);
         accessGov.registerIdentity(
             citizen1, "did:polygonid:c1",
-            keccak256("vc1"), accessGov.AUDITOR_ROLE()
+            keccak256("vc1"), auditorRole
         );
         accessGov.deactivateIdentity(citizen1);
-        assertFalse(accessGov.hasRole(accessGov.AUDITOR_ROLE(), citizen1));
+        assertFalse(accessGov.hasRole(auditorRole, citizen1));
 
         accessGov.reactivateIdentity(citizen1);
-        assertTrue(accessGov.hasRole(accessGov.AUDITOR_ROLE(), citizen1));
+        assertTrue(accessGov.hasRole(auditorRole, citizen1));
         vm.stopPrank();
     }
 
     function test_AG_RegisterUpgraderRoleReverts() public {
         vm.prank(admin);
-        vm.expectRevert(abi.encodeWithSelector(AccessGovernance.InvalidRole.selector, accessGov.UPGRADER_ROLE()));
+        vm.expectRevert(abi.encodeWithSelector(AccessGovernance.InvalidRole.selector, upgraderRole));
         accessGov.registerIdentity(
             citizen1, "did:polygonid:c1",
-            keccak256("vc1"), accessGov.UPGRADER_ROLE()
+            keccak256("vc1"), upgraderRole
         );
     }
 
@@ -294,13 +302,13 @@ contract GovernanceTest is Test {
         vm.startPrank(admin);
         accessGov.registerIdentity(
             citizen1, "did:polygonid:c1",
-            keccak256("vc1"), accessGov.CITIZEN_ROLE()
+            keccak256("vc1"), citizenRole
         );
 
         vm.expectRevert(abi.encodeWithSelector(AccessGovernance.AlreadyRegistered.selector, citizen1));
         accessGov.registerIdentity(
             citizen1, "did:polygonid:c1_dup",
-            keccak256("vc1_dup"), accessGov.CITIZEN_ROLE()
+            keccak256("vc1_dup"), citizenRole
         );
         vm.stopPrank();
     }
@@ -309,7 +317,7 @@ contract GovernanceTest is Test {
         vm.prank(admin);
         vm.expectRevert(AccessGovernance.InvalidDID.selector);
         accessGov.registerIdentity(
-            citizen1, "", keccak256("vc"), accessGov.CITIZEN_ROLE()
+            citizen1, "", keccak256("vc"), citizenRole
         );
     }
 
@@ -317,7 +325,7 @@ contract GovernanceTest is Test {
         vm.startPrank(admin);
         accessGov.registerIdentity(
             citizen1, "did:polygonid:c1",
-            keccak256("vc1"), accessGov.CITIZEN_ROLE()
+            keccak256("vc1"), citizenRole
         );
 
         assertTrue(accessGov.isActiveIdentity(citizen1));
@@ -331,7 +339,7 @@ contract GovernanceTest is Test {
         vm.startPrank(admin);
         accessGov.registerIdentity(
             citizen1, "did:polygonid:c1",
-            keccak256("vc1"), accessGov.CITIZEN_ROLE()
+            keccak256("vc1"), citizenRole
         );
 
         accessGov.deactivateIdentity(citizen1);
@@ -353,18 +361,18 @@ contract GovernanceTest is Test {
 
         accessGov.registerIdentity(
             citizen1, "did:polygonid:citizen",
-            keccak256("vc_citizen"), accessGov.CITIZEN_ROLE()
+            keccak256("vc_citizen"), citizenRole
         );
 
         accessGov.registerIdentity(
             citizen2, "did:polygonid:auditor",
-            keccak256("vc_auditor"), accessGov.AUDITOR_ROLE()
+            keccak256("vc_auditor"), auditorRole
         );
 
         vm.stopPrank();
 
-        assertTrue(accessGov.hasRole(accessGov.CITIZEN_ROLE(), citizen1));
-        assertTrue(accessGov.hasRole(accessGov.AUDITOR_ROLE(), citizen2));
+        assertTrue(accessGov.hasRole(citizenRole, citizen1));
+        assertTrue(accessGov.hasRole(auditorRole, citizen2));
         assertEq(accessGov.registeredCount(), 2);
     }
 
@@ -372,7 +380,7 @@ contract GovernanceTest is Test {
         vm.prank(admin);
         accessGov.registerIdentity(
             citizen1, "did:polygonid:c1",
-            keccak256("vc1"), accessGov.CITIZEN_ROLE()
+            keccak256("vc1"), citizenRole
         );
 
         // Warp forward 1 day
@@ -390,7 +398,7 @@ contract GovernanceTest is Test {
         vm.prank(admin);
         accessGov.registerIdentity(
             citizen1, "did:polygonid:c1",
-            keccak256("vc1"), accessGov.CITIZEN_ROLE()
+            keccak256("vc1"), citizenRole
         );
 
         vm.prank(unauthorized);
@@ -403,7 +411,7 @@ contract GovernanceTest is Test {
         vm.expectRevert();
         accessGov.registerIdentity(
             citizen1, "did:polygonid:c1",
-            keccak256("vc1"), accessGov.CITIZEN_ROLE()
+            keccak256("vc1"), citizenRole
         );
     }
 }

@@ -1,363 +1,98 @@
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="en-IN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PRAMAANIK · Public fund tracking</title>
-  <meta name="description"
-    content="PRAMAANIK is a prototype for tracking public funds from sanction to last mile, with zero-knowledge identity sign-in through Privado ID.">
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/motion.css">
-  <script src="js/qrcode.min.js" defer></script>
-  <script src="js/auth.js" defer></script>
-  <style>
-    .page { min-height: 100dvh; display: flex; flex-direction: column; }
-    .wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding-inline: 24px; }
-    .top { border-bottom: 1px solid var(--ink); }
-    .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 64px; }
-    .wordmark { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: .14em; font-size: .9375rem; }
-    .wordmark img { width: 22px; height: 30px; }
-    .top-note { font-size: .8125rem; color: var(--text-muted); text-align: right; }
-
-    main { flex: 1; }
-    .stage { display: none; }
-    .stage.active { display: block; }
-
-    .hero { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 64px; align-items: center; padding-block: 64px 56px; }
-    .hero h1 { font-size: clamp(2.25rem, 5.4vw, 3.75rem); line-height: 1.06; letter-spacing: -.03em; font-weight: 600; max-width: 13ch; }
-    .hero p { margin-top: 20px; max-width: 56ch; font-size: 1.0625rem; color: var(--text-secondary); }
-    .hero img { width: 100%; height: auto; }
-
-    .continue { margin-top: 24px; font-size: .875rem; }
-    .continue a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-
-    .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
-    .section-head h2 { font-size: 1rem; }
-    .section-head span { font-size: .8125rem; color: var(--text-muted); }
-
-    .role-row { display: grid; grid-template-columns: 180px minmax(0, 1fr) 260px 120px; gap: 24px; align-items: center; width: 100%; padding: 24px 12px; background: none; border: 0; border-bottom: 1px solid var(--border-subtle); font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background var(--transition-base), color var(--transition-base); }
-    .role-row:hover, .role-row:focus-visible { background: var(--ink); color: #fff; }
-    .role-name { display: block; font-size: 1.25rem; font-weight: 600; }
-    .role-sub, .role-desc, .role-cred { font-size: .875rem; color: var(--text-secondary); }
-    .role-sub { display: block; font-size: .8125rem; }
-    .role-cred { font-family: var(--font-mono); font-size: .75rem; }
-    .role-cta { font-size: .875rem; font-weight: 600; text-align: right; white-space: nowrap; }
-    .role-row:hover span, .role-row:focus-visible span { color: #fff; }
-
-    .about { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; padding-block: 48px 56px; }
-    .about h3 { font-size: .9375rem; margin-bottom: 6px; padding-top: 12px; border-top: 2px solid var(--ink); }
-    .about p { font-size: .875rem; color: var(--text-secondary); }
-
-    footer { border-top: 1px solid var(--border-subtle); font-size: .8125rem; color: var(--text-muted); }
-    footer .wrap { padding-block: 20px; }
-
-    .flow { max-width: 440px; margin: 0 auto; padding: 40px 0 64px; }
-    .steps { display: flex; gap: 4px; list-style: none; margin-bottom: 20px; }
-    .steps li { flex: 1; padding-top: 8px; border-top: 2px solid var(--border-subtle); font-size: .75rem; color: var(--text-muted); }
-    .steps li.current { border-color: var(--ink); color: var(--ink); font-weight: 600; }
-    .qr-box { display: inline-block; padding: 8px; border: 1px solid var(--border-subtle); margin-bottom: 12px; }
-    .qr-box img { display: block; width: 200px; height: 200px; }
-    .qr-empty { width: 200px; height: 200px; display: flex; align-items: center; justify-content: center; font-size: .8125rem; color: var(--text-muted); }
-    .zk-step { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border-subtle); text-align: left; font-size: .8125rem; }
-    .zk-step .pipe-node { width: 12px; height: 12px; }
-    pre.raw { max-height: 160px; overflow: auto; margin-top: 8px; padding: 12px; background: var(--wash); font: .75rem/1.5 var(--font-mono); white-space: pre-wrap; word-break: break-all; text-align: left; }
-
-    .test-login { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 32px; padding: 16px; border: 1px dashed var(--ink); }
-    .test-login[hidden] { display: none; }
-    .test-login p { flex: 1 1 100%; font-size: .8125rem; color: var(--text-secondary); }
-    .test-login label { flex: 1 1 180px; }
-    .test-login .error { color: var(--accent-danger); }
-    .test-login .error:empty { display: none; }
-
-    @media (max-width: 900px) {
-      .hero { grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 40px; }
-      .hero img { display: none; }
-      .role-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; }
-      .role-desc, .role-cred { grid-column: 1 / -1; }
-      .role-cta { grid-column: 2; grid-row: 1; }
-      .about { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-    }
-    @media (max-width: 480px) {
-      .wrap { padding-inline: 16px; }
-      .top-note { max-width: 14ch; font-size: .75rem; }
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PRAMAANIK · Follow public money from sanction to last mile</title>
+  <meta name="description" content="A prototype ledger for government schemes. Record payments, hold the ones that look wrong, and trace where the money went. Sample data only.">
+  <meta name="theme-color" content="#0b0b0b">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-ext-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-mono-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/ibm-plex-mono-latin-ext-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/vt.js"></script>
 </head>
+<body data-area="landing" data-page="landing">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="land-top">
+    <div class="land">
+      <a class="brand" href="/"><img src="/assets/mark.svg" alt="" width="20" height="28">PRAMAANIK</a>
+      <a class="text-link" href="/citizen/trace">Trace a payment</a>
+    </div>
+  </header>
 
-<body>
-  <div class="page">
-    <header class="top">
-      <div class="wrap">
-        <div class="wordmark"><img src="assets/mark.svg" alt="">PRAMAANIK</div>
-        <div class="top-note">Prototype with sample data</div>
+  <main id="main" tabindex="-1">
+    <div class="land land-hero">
+      <div>
+        <h1>Follow public money from sanction to last mile.</h1>
+        <p class="lede">PRAMAANIK is a prototype ledger for government schemes. Treasury staff record disbursements, auditors review flagged payments, and anyone can trace where a payment went.</p>
+        <noscript><p class="resume">The portals need JavaScript. Turn it on and reload this page.</p></noscript>
+        <p class="resume" id="resume" hidden></p>
+        <ul class="enter">
+          <li><button type="button" data-role="admin"><strong>Enter as Admin</strong><span class="does">Treasury officer. Read the ledger, raise payments and place holds.</span><span class="go" aria-hidden="true">&rarr;</span></button></li>
+          <li><button type="button" data-role="auditor"><strong>Enter as Auditor</strong><span class="does">Audit officer. Open case files, release holds and check records.</span><span class="go" aria-hidden="true">&rarr;</span></button></li>
+          <li><button type="button" data-role="citizen"><strong>Enter as Citizen</strong><span class="does">Member of the public. Search receipts and report a problem.</span><span class="go" aria-hidden="true">&rarr;</span></button></li>
+        </ul>
+        <p class="public-links">
+          <a class="text-link" href="/citizen/trace">Trace a payment</a>
+          <a class="text-link" href="/citizen/schemes">Schemes</a>
+          <a class="text-link" href="/citizen/verify">Check a record</a>
+        </p>
+        <p class="small muted">No account or password. Choosing a role only sets it in this browser.</p>
       </div>
-    </header>
 
-    <main class="wrap">
-      <!-- Stage 1: role selection -->
-      <section class="stage active" id="stageRoleSelect">
-        <div class="hero">
-          <div>
-            <h1>Follow public money from sanction to last mile.</h1>
-            <p>PRAMAANIK is a prototype ledger for government schemes. Treasury staff record disbursements, auditors
-              review flagged payments, and anyone can trace where a payment went.</p>
-            <div class="continue" id="continueSession" hidden></div>
-          </div>
-          <img src="assets/mark.svg" alt="">
+      <figure class="thread-figure" aria-labelledby="follow">
+        <h2 id="follow" class="exhibit-label">One sample payment, followed</h2>
+        <div id="sample"></div>
+        <figcaption>Invented data. Place or release a hold in a portal and this thread changes with it.</figcaption>
+      </figure>
+    </div>
+
+    <div class="land band">
+      <h2>Five payments, each just under the line</h2>
+      <p>A second officer has to sign any payment above &#8377;50 L. These five are &#8377;49.80 L each, raised within five hours to three vendors that share one registered address. The ledger puts them side by side.</p>
+      <div id="split"></div>
+      <p class="gap-top"><a class="text-link" href="/auditor/flags?case=FLAG-001">Open the case file as Auditor</a></p>
+    </div>
+
+    <div class="land band">
+      <h2>What works here, and what is sample</h2>
+      <div class="truth">
+        <div>
+          <h3>Works in your browser</h3>
+          <ul>
+            <li>Holds, releases, signatures, new payments and grievances, shared by the three portals and kept after a reload.</li>
+            <li>SHA-256 Merkle roots over the sample records, worked out on the spot.</li>
+            <li>A public trace for every payment in the ledger.</li>
+          </ul>
         </div>
-
-        <figure class="trail">
-          <div class="trail-rail" aria-hidden="true">
-            <div class="trail-line"></div>
-            <div class="trail-run"></div>
-            <ol class="trail-stops">
-              <li><span>Sanction</span></li>
-              <li><span>Disburse</span></li>
-              <li><span>Review</span></li>
-              <li><span>Last mile</span></li>
-            </ol>
-          </div>
-          <figcaption class="trail-note">Illustration of the design: the payment can be followed while identity details stay sealed. No payment is tracked and no proof is checked here.</figcaption>
-        </figure>
-
-        <div class="section-head">
-          <h2>Choose a portal</h2>
-          <span>Sign-in with a Privado ID wallet, or simulate it</span>
+        <div>
+          <h3>Sample, or not built</h3>
+          <ul>
+            <li>Schemes, people, places and amounts are invented.</li>
+            <li>No bank, tax or land record is contacted. Check results are fixed.</li>
+            <li>Nothing is written to a blockchain and no model scores the payments.</li>
+            <li>Choosing a role is not a sign-in and protects nothing.</li>
+          </ul>
         </div>
-        <div id="roleGrid"></div>
-
-        <!-- Shown only when the page is opened on this computer. -->
-        <form class="test-login" id="testLogin" hidden novalidate>
-          <p><strong>Test sign-in.</strong> Appears only on this computer. It opens the Admin portal with sample data.</p>
-          <label><span class="field-label">Username</span><input class="input-base" name="username" autocomplete="off"></label>
-          <label><span class="field-label">Password</span><input class="input-base" name="password" type="password" autocomplete="off"></label>
-          <button type="submit" class="btn btn-primary">Sign in</button>
-          <p class="error" id="testLoginError" role="alert"></p>
-        </form>
-
-        <div class="about">
-          <div>
-            <h3>Identity</h3>
-            <p>The sign-in screen builds a Privado ID (iden3comm) authorization request and shows it as a QR code. In
-              this demo you can continue without a wallet, and no proof is checked.</p>
-          </div>
-          <div>
-            <h3>Records</h3>
-            <p>Schemes, disbursements, flags and anchors shown in the portals are sample records bundled with the site.
-              They are not live government data.</p>
-          </div>
-          <div>
-            <h3>Oversight</h3>
-            <p>Flagged payments carry a risk score and an explanation, so an auditor can see why a payment was held
-              before acting on it.</p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Stages 2 to 4: sign-in -->
-      <div class="flow" id="flow" hidden>
-        <ol class="steps" id="breadcrumb">
-          <li data-s="qr">1. Scan</li>
-          <li data-s="zk">2. Proof</li>
-          <li data-s="done">3. Enter</li>
-        </ol>
-        <section class="stage" id="stageQR" aria-live="polite">
-          <div id="qrCard"></div>
-        </section>
-        <section class="stage" id="stageZK">
-          <div class="witness" aria-hidden="true">
-            <span class="witness-grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-            <span class="witness-wire"></span>
-            <span class="witness-proof"></span>
-          </div>
-          <div id="zkCard"></div>
-        </section>
-        <section class="stage" id="stageSuccess" aria-live="polite">
-          <div id="successCard"></div>
-        </section>
       </div>
-    </main>
+    </div>
+  </main>
 
-    <footer>
-      <div class="wrap">Demonstration project. Not affiliated with or endorsed by any government body.</div>
-    </footer>
-  </div>
+  <footer class="site-foot">
+    <div class="land">Demonstration project. Not affiliated with or endorsed by any government body.</div>
+  </footer>
 
-  <script>
-    var ROLES = [
-      { id: 'admin', label: 'Admin', subtitle: 'Treasury official', desc: 'Review schemes, record disbursements and watch the fund pipeline.', cred: 'GoI-EmployeeID · Treasury-Signatory', href: 'admin/' },
-      { id: 'auditor', label: 'Auditor', subtitle: 'CAG or parliamentary', desc: 'Investigate flagged transactions, read proof records and hold suspicious payments.', cred: 'CAG-OfficerID · AuditClearance', href: 'auditor/' },
-      { id: 'citizen', label: 'Citizen', subtitle: 'Public audit', desc: 'Trace a sanctioned payment through each stage and raise a grievance.', cred: 'Aadhaar-VC · IndiaStack', href: 'citizen/' }
-    ];
-
-    var ZK_STEPS = [
-      { label: 'Auth request delivered to wallet', doneAt: 0 },
-      { label: 'Wallet builds witness circuit', doneAt: 3 },
-      { label: 'Wallet generates Groth16 proof', doneAt: 6 },
-      { label: 'Proof sent to callback endpoint', doneAt: 9 },
-      { label: 'Proof verification', doneAt: 12 }
-    ];
-
-    var currentRole = null;
-    var sessionId = '';
-    var stepTimer = null;
-    var redirectTimer = null;
-    var pollCount = 0;
-
-    document.getElementById('roleGrid').innerHTML = ROLES.map(function (r) {
-      return '<button type="button" class="role-row" data-role="' + r.id + '">' +
-        '<span><span class="role-name">' + r.label + '</span><span class="role-sub">' + r.subtitle + '</span></span>' +
-        '<span class="role-desc">' + r.desc + '</span>' +
-        '<span class="role-cred">' + r.cred + '</span>' +
-        '<span class="role-cta">Sign in →</span>' +
-        '</button>';
-    }).join('');
-
-    document.getElementById('roleGrid').addEventListener('click', function (e) {
-      var row = e.target.closest('[data-role]');
-      if (row) selectRole(row.getAttribute('data-role'));
-    });
-
-    // Test sign-in: a convenience for local testing, not an access control.
-    var LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(window.location.hostname);
-    var testForm = document.getElementById('testLogin');
-    testForm.hidden = !LOCAL_HOST;
-    testForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      if (!LOCAL_HOST) return;
-      if (testForm.elements.username.value !== 'admin' || testForm.elements.password.value !== 'admin') {
-        document.getElementById('testLoginError').textContent = 'Wrong username or password.';
-        return;
-      }
-      PRAMAANIK.auth.setSession('did:polygonid:polygon:amoy:demo-admin', 'admin', true);
-      window.location.href = roleById('admin').href;
-    });
-
-    // auth.js is deferred, so look for a saved session once it has run.
-    document.addEventListener('DOMContentLoaded', showContinueLink);
-
-    function roleById(id) {
-      return ROLES.filter(function (r) { return r.id === id; })[0] || null;
-    }
-
-    function showContinueLink() {
-      var box = document.getElementById('continueSession');
-      var session = PRAMAANIK.auth.getSession();
-      var role = session && session.verified ? roleById(session.role) : null;
-      box.hidden = !role;
-      if (role) box.innerHTML = 'You have a saved demo session. <a href="' + role.href + '">Continue to the ' + role.label + ' portal →</a>';
-    }
-
-    function uuid() {
-      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-        var r = Math.random() * 16 | 0; return (c === 'x' ? r : r & 0x3 | 0x8).toString(16);
-      });
-    }
-
-    function goToStage(stage) {
-      clearInterval(stepTimer);
-      clearTimeout(redirectTimer);
-      var map = { role: 'stageRoleSelect', qr: 'stageQR', zk: 'stageZK', done: 'stageSuccess' };
-      var stages = document.querySelectorAll('.stage');
-      for (var i = 0; i < stages.length; i++) stages[i].classList.toggle('active', stages[i].id === map[stage]);
-      document.getElementById('flow').hidden = stage === 'role';
-      var steps = document.querySelectorAll('#breadcrumb li');
-      for (var j = 0; j < steps.length; j++) steps[j].classList.toggle('current', steps[j].getAttribute('data-s') === stage);
-      if (stage === 'role') showContinueLink();
-      window.scrollTo(0, 0);
-    }
-
-    function selectRole(roleId) {
-      currentRole = roleById(roleId);
-      if (!currentRole) return;
-      sessionId = uuid();
-      goToStage('qr');
-      generateQR();
-    }
-
-    function generateQR() {
-      var requestedSession = sessionId;
-      var localOnly = false;
-      document.getElementById('qrCard').innerHTML = '<div class="glass-card-static p-6 text-center text-sm">Creating sign-in request…</div>';
-
-      // The local server returns a public tunnel URL. Static hosting has no such endpoint.
-      fetch('/api/tunnel-url')
-        .then(function (res) { return res.json(); })
-        .then(function (data) { return data.url || window.location.origin; })
-        .catch(function () { localOnly = true; return window.location.origin; })
-        .then(function (baseUrl) {
-          if (requestedSession !== sessionId) return;
-          renderQR(baseUrl, localOnly);
-        });
-    }
-
-    function renderQR(baseUrl, localOnly) {
-      var A = PRAMAANIK.auth;
-      var r = currentRole;
-      var request = A.buildAuthRequest(sessionId, r.id, baseUrl + '/api/auth/callback?sessionId=' + sessionId);
-      var qr = A.generateQrDataUrl(A.buildUniversalLink(request));
-
-      document.getElementById('qrCard').innerHTML =
-        '<div class="glass-card-static p-6 text-center">' +
-        '<h2 class="text-xl mb-1">' + r.label + ' portal</h2>' +
-        '<p class="text-sm mb-4" style="color:var(--text-secondary)">Scan with a Privado ID wallet.</p>' +
-        '<div class="qr-box">' + (qr ? '<img src="' + qr + '" alt="Sign-in request QR code">' : '<div class="qr-empty">QR code unavailable</div>') + '</div>' +
-        '<p class="text-xs font-mono mb-4" style="color:var(--text-muted)">Session ' + sessionId.slice(0, 8) + '</p>' +
-        (localOnly ? '<p class="text-xs mb-4" style="color:var(--text-muted)">No tunnel server found, so the request points to this address.</p>' : '') +
-        '<div class="notice mb-4 text-left">Demo sign-in: the button below creates a session in this browser without checking any wallet proof.</div>' +
-        '<button type="button" class="btn btn-primary w-full" onclick="simulateAuth()">Continue with simulated sign-in</button>' +
-        '<button type="button" class="btn btn-secondary w-full mt-2" onclick="goToStage(\'role\')">Back to portals</button>' +
-        '<details class="mt-4 text-left"><summary class="text-xs cursor-pointer">View the sign-in request (JSON)</summary>' +
-        '<pre class="raw">' + A.escapeHtml(JSON.stringify(request, null, 2)) + '</pre></details>' +
-        '</div>';
-    }
-
-    function simulateAuth() {
-      var did = 'did:polygonid:polygon:amoy:demo-' + currentRole.id;
-      goToStage('zk');
-      pollCount = 0;
-      renderZK();
-      stepTimer = setInterval(function () {
-        pollCount++;
-        renderZK();
-        if (pollCount > 13) {
-          PRAMAANIK.auth.setSession(did, currentRole.id, true);
-          goToStage('done');
-          renderSuccess(did);
-          redirectTimer = setTimeout(function () { window.location.href = currentRole.href; }, 2500);
-        }
-      }, 250);
-    }
-
-    function renderZK() {
-      var rows = ZK_STEPS.map(function (step) {
-        var done = pollCount > step.doneAt;
-        return '<div class="zk-step"><span class="pipe-node' + (done ? ' done' : '') + '"></span><span>' + step.label + '</span></div>';
-      }).join('');
-      document.getElementById('zkCard').innerHTML =
-        '<div class="glass-card-static p-6 text-center">' +
-        '<h2 class="text-xl mb-1">Simulated proof</h2>' +
-        '<p class="text-sm mb-4" style="color:var(--text-secondary)">These are the steps a wallet sign-in goes through. None of them is running now.</p>' +
-        rows +
-        '<button type="button" class="btn btn-secondary w-full mt-4" onclick="goToStage(\'qr\')">Cancel</button>' +
-        '</div>';
-    }
-
-    function renderSuccess(did) {
-      var r = currentRole;
-      document.getElementById('successCard').innerHTML =
-        '<div class="glass-card-static p-6 text-center">' +
-        '<h2 class="text-xl mb-1">Demo session started</h2>' +
-        '<p class="text-sm mb-4" style="color:var(--text-secondary)">No credential was verified. Opening the ' + r.label + ' portal.</p>' +
-        '<div class="notice mb-4 text-left"><div class="text-xs">Placeholder ID</div><div class="font-mono text-xs break-all">' + did + '</div></div>' +
-        '<button type="button" class="btn btn-primary w-full" onclick="window.location.href=\'' + r.href + '\'">Open the ' + r.label + ' portal</button>' +
-        '<button type="button" class="btn btn-secondary w-full mt-2" onclick="PRAMAANIK.auth.clearSession();goToStage(\'role\')">Switch portal</button>' +
-        '</div>';
-    }
-  </script>
-  <script src="js/motion.js"></script>
+  <script src="/js/seed.js"></script>
+  <script src="/js/store.js"></script>
+  <script src="/js/format.js"></script>
+  <script src="/js/routes.js"></script>
+  <script src="/js/app.js"></script>
+  <script src="/js/landing.js"></script>
 </body>
-
 </html>

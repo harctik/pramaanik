@@ -91,11 +91,11 @@ contract ConstitutionalCompliance is AccessControlUpgradeable, UUPSUpgradeable {
         _grantRole(UPGRADER_ROLE, _admin);
 
         // Pre-register core constitutional rules
-        _registerRule("Article 275 — Grants to States", "Constitution of India, Article 275");
-        _registerRule("Article 282 — Expenditure from CFI", "Constitution of India, Article 282");
-        _registerRule("FRBM Act — Fiscal Deficit Limit", "Fiscal Responsibility and Budget Management Act, 2003");
+        _registerRule(unicode"Article 275 — Grants to States", "Constitution of India, Article 275");
+        _registerRule(unicode"Article 282 — Expenditure from CFI", "Constitution of India, Article 282");
+        _registerRule(unicode"FRBM Act — Fiscal Deficit Limit", "Fiscal Responsibility and Budget Management Act, 2003");
         _registerRule("Finance Commission Award Ceiling", "15th/16th Finance Commission");
-        _registerRule("Article 293 — State Borrowing Limits", "Constitution of India, Article 293");
+        _registerRule(unicode"Article 293 — State Borrowing Limits", "Constitution of India, Article 293");
     }
 
     // ─── Rule Management ─────────────────────────────────────────────────
